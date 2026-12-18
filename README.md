@@ -37,3 +37,8 @@ B – Tools
 C – UI, data, demo
 
 Feature freeze: 16:30
+
+## Docs
+- Research pack: [docs/research/](docs/research/)
+- Team plan: [docs/PLAN.md](docs/PLAN.md)
+- Contract: `stayguard/schemas.py` is frozen after step 1. Change only after team agreement.
