@@ -3,6 +3,11 @@ Evidence-based due diligence agent for accommodation offers.
 
 **Disclaimer:** Indicators, not proof. Always verify directly with the property or the platform. Never treat a result as a definitive verdict.
 
+## Demo video
+77-second walkthrough: the trap, the Chrome extension on an open listing, Hotel Sacher at low concern, then a labeled synthetic listing at high concern. Tool results in the synthetic part are replayed.
+
+[Watch the demo](demo/stayguard-voice.mp4)
+
 ## Quick start
 ```bash
 python3.13 -m venv .venv
