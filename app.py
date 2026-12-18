@@ -50,29 +50,46 @@ def _case_label(name: str) -> str:
     return CASE_LABELS.get(name, name)
 
 
+INPUT_MODES = ("Paste text", "Photos or PDF", "Website")
+
+
 def _init_state() -> None:
     st.session_state.setdefault("listing_text", "")
-    st.session_state.setdefault("property_url", "")
+    st.session_state.setdefault("website", "")
+    st.session_state.setdefault("uploader_key", 0)
+    st.session_state.setdefault("mode", "Paste text")
+    st.session_state.setdefault("input_mode", "Paste text")
+    st.session_state.setdefault("pending", None)
+    st.session_state.setdefault("result", None)
+    st.session_state.setdefault("form_error", "")
     st.session_state.setdefault("example_paths", [])
     st.session_state.setdefault("example_urls", [])
     st.session_state.setdefault("case_note", "")
-    st.session_state.setdefault("last_result", None)
+    st.session_state.setdefault("demo_case", PASTE)
+    st.session_state.setdefault("run_mode", "replay")
+
+
+def _selected_input_mode() -> str:
+    chosen = st.session_state.get("mode")
+    if chosen in INPUT_MODES:
+        return chosen
+    return st.session_state.get("input_mode") or "Paste text"
 
 
 def _apply_open_page() -> None:
     loaded = load_snapshot(Path("runs/inbox/latest.json"))
-    st.session_state.last_result = None
+    st.session_state.result = None
     st.session_state.example_paths = []
     if loaded is None:
         st.session_state.listing_text = ""
-        st.session_state.property_url = ""
+        st.session_state.website = ""
         st.session_state.example_urls = []
         st.session_state.case_note = (
             "No open page yet. Start the bridge and click Check this page in the extension."
         )
         return
     st.session_state.listing_text = loaded["text"]
-    st.session_state.property_url = loaded["page_url"]
+    st.session_state.website = loaded["page_url"]
     st.session_state.example_urls = list(loaded["image_urls"])
     if loaded["blocked_page"]:
         st.session_state.case_note = (
@@ -86,20 +103,20 @@ def _apply_open_page() -> None:
 
 def _apply_demo_case() -> None:
     chosen = st.session_state.demo_case
-    st.session_state.last_result = None
+    st.session_state.result = None
     if chosen == OPEN:
         _apply_open_page()
         return
     if chosen == PASTE:
         st.session_state.listing_text = ""
-        st.session_state.property_url = ""
+        st.session_state.website = ""
         st.session_state.example_paths = []
         st.session_state.example_urls = []
         st.session_state.case_note = ""
         return
     loaded = load_case(TESTCASES_DIR / chosen)
     st.session_state.listing_text = loaded.text
-    st.session_state.property_url = loaded.optional_url or ""
+    st.session_state.website = loaded.optional_url or ""
     st.session_state.example_paths = list(loaded.image_paths)
     st.session_state.example_urls = list(loaded.image_urls)
     st.session_state.case_note = (
@@ -110,7 +127,48 @@ def _apply_demo_case() -> None:
 
 
 def _clear_result() -> None:
-    st.session_state.last_result = None
+    st.session_state.result = None
+
+
+def _queue_check() -> None:
+    """Copy the active input, then clear the fields. Runs before the widgets render."""
+    mode = _selected_input_mode()
+    text = st.session_state.get("listing_text") or ""
+    website = (st.session_state.get("website") or "").strip()
+    file_key = f"files_{st.session_state.uploader_key}"
+    uploads = list(st.session_state.get(file_key) or [])
+    files = [
+        (item.name, getattr(item, "type", "") or "", item.getvalue())
+        for item in uploads
+    ]
+    if mode == "Paste text":
+        ready = bool(text.strip())
+        message = "Paste the listing text."
+    elif mode == "Photos or PDF":
+        ready = bool(files or st.session_state.example_paths or st.session_state.example_urls)
+        message = "Add a photo or PDF."
+    else:
+        ready = bool(website)
+        message = "Enter the property's own website."
+    if not ready:
+        st.session_state.form_error = message
+        return
+    st.session_state.form_error = ""
+    st.session_state.input_mode = mode
+    st.session_state.pending = {
+        "mode": mode,
+        "text": text if mode == "Paste text" else "",
+        "website": website if mode == "Website" else "",
+        "files": files if mode == "Photos or PDF" else [],
+        "example_paths": list(st.session_state.example_paths) if mode == "Photos or PDF" else [],
+        "example_urls": list(st.session_state.example_urls) if mode == "Photos or PDF" else [],
+        "case_id": None if st.session_state.demo_case in {PASTE, OPEN} else st.session_state.demo_case,
+    }
+    st.session_state.listing_text = ""
+    st.session_state.website = ""
+    st.session_state.uploader_key += 1
+    st.session_state.example_paths = []
+    st.session_state.example_urls = []
 
 
 PLATFORM_NOTICE = (
@@ -224,7 +282,7 @@ def _render_assessment(assessment: dict) -> None:
             st.markdown("**Not checked**")
             st.caption("These steps are missing. They do not raise the risk.")
             for item in pending:
-                label = sanitize_text(item.get("check") or "Schritt")
+                label = sanitize_text(item.get("check") or "Check")
                 reason = sanitize_text(item.get("reason") or "")
                 st.write(f"{label}: {reason}")
 
@@ -238,14 +296,14 @@ def _render_assessment(assessment: dict) -> None:
 
 
 _PAGE_LABELS = {
-    "home": "Startseite",
-    "imprint": "Impressum",
-    "contact": "Kontakt",
-    "terms": "Bedingungen",
-    "booking": "Buchung",
-    "rooms": "Zimmer",
+    "home": "Home",
+    "imprint": "Imprint",
+    "contact": "Contact",
+    "terms": "Terms",
+    "booking": "Booking",
+    "rooms": "Rooms",
     "about": "About",
-    "privacy": "Datenschutz",
+    "privacy": "Privacy",
     "other": "Page",
 }
 
@@ -257,7 +315,7 @@ def _render_page_facts(pages: list[dict]) -> None:
         st.markdown("**From the website**")
         st.caption("Only what is written on the page that was read. This is not a judgement.")
         for page in pages:
-            kind = _PAGE_LABELS.get(page.get("page_type") or "", "Seite")
+            kind = _PAGE_LABELS.get(page.get("page_type") or "", "Page")
             st.markdown(f"**{kind}**")
             if page.get("url"):
                 st.caption(sanitize_text(page["url"]))
@@ -306,11 +364,15 @@ def _render_result(bundle: dict) -> None:
     assessment = bundle.get("assessment") or {}
     with st.container(border=True):
         st.subheader("Result", icon=":material/fact_check:")
+        if bundle.get("input_mode"):
+            st.caption(f"Checked from: {bundle['input_mode']}")
+        for message in bundle.get("errors") or []:
+            st.error(message)
         if bundle.get("blocked_note"):
             st.error(bundle["blocked_note"], icon=":material/link_off:")
         if assessment:
             _render_assessment(assessment)
-        else:
+        elif report.get("risk_level"):
             _show_level(report.get("risk_level", ""))
             summary = sanitize_text(report.get("summary") or "")
             if summary:
@@ -377,6 +439,92 @@ def _render_result(bundle: dict) -> None:
                 st.caption(label)
 
 
+def _finish_check(pending: dict) -> dict:
+    """Run the existing check on the copied input. The agent itself is unchanged."""
+    text = pending.get("text") or ""
+    website = (pending.get("website") or "").strip()
+    blocked_note = _website_message(website) if website else None
+    image_paths = list(pending.get("example_paths") or [])
+    image_urls = list(pending.get("example_urls") or [])
+    errors: list[str] = []
+    for name, _kind, data in pending.get("files") or []:
+        try:
+            saved = save_upload(name, data)
+        except ValueError as exc:
+            errors.append(f"{name}: {exc}")
+            continue
+        if saved.suffix.lower() == ".pdf":
+            extracted = extract_pdf_text(saved)
+            pdf_images = extract_pdf_images(saved)
+            for image_path in pdf_images:
+                image_paths.append(str(image_path))
+            if extracted:
+                text = f"{text}\n{extracted}".strip()
+            elif not pdf_images:
+                errors.append(f"{name}: no readable text in this PDF")
+        else:
+            image_paths.append(str(saved))
+    platform_note = _platform_notice(text, website)
+    has_material = bool(text.strip() or image_paths or image_urls or (website and not blocked_note))
+    base = {
+        "input_mode": pending.get("mode") or "",
+        "errors": errors,
+        "blocked_note": platform_note or blocked_note,
+        "report": {},
+        "assessment": {},
+        "extraction": {},
+        "page_facts": [],
+        "events": [],
+        "pairs": [],
+        "signals": [],
+        "image_count": 0,
+    }
+    if errors or not has_material:
+        if not (platform_note or blocked_note) and not text.strip() and not image_paths and not image_urls:
+            base["errors"] = [
+                *errors,
+                "Paste the listing text, add a photo or PDF, or enter the property's own website.",
+            ]
+        return base
+    listing = ListingInput(
+        text=text,
+        image_paths=image_paths,
+        image_urls=image_urls,
+        optional_url=None if blocked_note else (website or None),
+        case_id=pending.get("case_id"),
+    )
+    state = InvestigationState()
+    events = list(run_agent(listing, state))
+    report = {}
+    assessment = {}
+    extraction = {}
+    page_facts = []
+    pairs: list[list[str]] = []
+    for event in events:
+        if event.type == "final":
+            report = event.payload.get("report") or {}
+            assessment = event.payload.get("assessment") or {}
+            extraction = event.payload.get("extraction") or {}
+            page_facts = event.payload.get("page_facts") or []
+        elif event.type == "evidence":
+            pair = (event.payload or {}).get("image_pair")
+            if pair and pair[0] and Path(pair[0]).is_file():
+                pairs.append(pair)
+    base.update(
+        {
+            "report": report,
+            "assessment": assessment,
+            "extraction": extraction,
+            "page_facts": page_facts,
+            "events": events,
+            "pairs": pairs,
+            "signals": list(state.facts.observed_signals) if state.facts else [],
+            "image_count": len(set(listing.image_paths) | set(listing.image_urls)),
+        }
+    )
+    return base
+
+
 st.set_page_config(page_title="StayGuard", page_icon=":material/shield:", layout="wide")
 _init_state()
 
@@ -385,7 +533,6 @@ with st.sidebar:
     mode = st.segmented_control(
         "Mode",
         ["replay", "live"],
-        default="replay",
         required=True,
         key="run_mode",
         on_change=_clear_result,
@@ -429,128 +576,70 @@ st.markdown(
 
 left, right = st.columns(2, vertical_alignment="top")
 with left:
-    with st.form("listing_form", border=True):
+    with st.container(border=True):
         st.subheader("Listing", icon=":material/description:")
+        st.segmented_control(
+            "What to check",
+            list(INPUT_MODES),
+            key="mode",
+            width="stretch",
+        )
+        selected = st.session_state.get("mode")
+        if selected not in INPUT_MODES:
+            selected = st.session_state.get("input_mode") or "Paste text"
+        else:
+            st.session_state.input_mode = selected
         if st.session_state.case_note:
             st.info(st.session_state.case_note, icon=":material/science:")
-        example_paths = list(st.session_state.example_paths)
-        example_urls = list(st.session_state.example_urls)
-        example_count = len(set(example_paths) | set(example_urls))
-        if example_count:
-            st.caption(f"{example_count} photo references from this example are included. At most 2 are checked.")
-        st.text_area(
-            "Listing text",
-            height=280,
-            key="listing_text",
-            placeholder="Name, address, price, host, and how they ask to be paid.",
-            help="Optional when you enter the property's own website. StayGuard does not open Booking or Airbnb.",
-        )
-        uploads = st.file_uploader(
-            "Photos or PDF",
-            type=["jpg", "jpeg", "png", "webp", "pdf"],
-            accept_multiple_files=True,
-            help="JPEG, PNG, WebP, or PDF, up to 25 MiB each. Text and up to 2 photos in a PDF are read. At most 2 photos are checked.",
-        )
-        st.text_input(
-            "Property website",
-            key="property_url",
-            placeholder="https://www.see-villa.eu/",
-            help="The property's own website can be read. Booking, Airbnb, and Tripadvisor links are not opened.",
-        )
-        if _platform_notice(st.session_state.get("listing_text", ""), st.session_state.get("property_url", "")):
-            st.error(PLATFORM_NOTICE, icon=":material/link_off:", title="Link not checked")
-        submitted = st.form_submit_button(
+        if selected == "Paste text":
+            st.text_area(
+                "Listing text",
+                height=280,
+                key="listing_text",
+                placeholder="Name, address, price, host, and how they ask to be paid.",
+                help="Only this text is checked. A website left over from another check is not included.",
+            )
+            if _platform_notice(st.session_state.get("listing_text", ""), ""):
+                st.error(PLATFORM_NOTICE, icon=":material/link_off:", title="Link not checked")
+        elif selected == "Photos or PDF":
+            example_count = len(set(st.session_state.example_paths) | set(st.session_state.example_urls))
+            if example_count:
+                st.caption(f"{example_count} photo references from this example are included. At most 2 are checked.")
+            st.file_uploader(
+                "Photos or PDF",
+                type=["jpg", "jpeg", "png", "webp", "pdf"],
+                accept_multiple_files=True,
+                key=f"files_{st.session_state.uploader_key}",
+                help="JPEG, PNG, WebP, or PDF, up to 25 MiB each. Text and up to 2 photos in a PDF are read. At most 2 photos are checked.",
+            )
+        else:
+            st.text_input(
+                "Property website",
+                key="website",
+                placeholder="https://www.see-villa.eu/",
+                help="Only this website is checked. Pasted text and photos are not included.",
+            )
+            if _platform_notice("", st.session_state.get("website", "")):
+                st.error(PLATFORM_NOTICE, icon=":material/link_off:", title="Link not checked")
+        if st.session_state.form_error:
+            st.error(st.session_state.form_error)
+        st.button(
             "Check this listing",
+            key="check_listing",
             type="primary",
             icon=":material/policy:",
             width="stretch",
+            on_click=_queue_check,
         )
 
 with right:
-    result_box = st.container()
-
-if submitted:
-    text = st.session_state.listing_text
-    website = (st.session_state.property_url or "").strip()
-    blocked_note = _website_message(website) if website else None
-    image_paths = list(st.session_state.example_paths)
-    image_urls = list(st.session_state.example_urls)
-    errors: list[str] = []
-    for upload in uploads or []:
-        try:
-            saved = save_upload(upload.name, upload.getvalue())
-        except ValueError as exc:
-            errors.append(f"{upload.name}: {exc}")
-            continue
-        if saved.suffix.lower() == ".pdf":
-            extracted = extract_pdf_text(saved)
-            pdf_images = extract_pdf_images(saved)
-            for image_path in pdf_images:
-                image_paths.append(str(image_path))
-            if extracted:
-                text = f"{text}\n{extracted}".strip()
-            elif not pdf_images:
-                errors.append(f"{upload.name}: no readable text in this PDF")
-        else:
-            image_paths.append(str(saved))
-    platform_note = _platform_notice(text, website)
-    has_material = bool(text.strip() or image_paths or image_urls or (website and not blocked_note))
-    if errors or not has_material:
-        with result_box:
-            for message in errors:
-                st.error(message)
-            if platform_note and not text.strip() and not image_paths and not image_urls:
-                st.error(platform_note, icon=":material/link_off:", title="Link not checked")
-            elif blocked_note and not text.strip() and not image_paths and not image_urls:
-                st.error(blocked_note)
-            elif not text.strip() and not image_paths and not image_urls:
-                st.error("Paste the listing text, add a photo or PDF, or enter the property's own website.")
-            if st.session_state.last_result:
-                _render_result(st.session_state.last_result)
-            else:
-                _render_empty()
+    if st.session_state.pending is not None:
+        with st.status("Checking the listing", expanded=True) as check_status:
+            st.write(f"Input: {st.session_state.pending.get('mode') or 'Paste text'}")
+            st.session_state.result = _finish_check(st.session_state.pending)
+            check_status.update(label="Check finished", state="complete", expanded=False)
+        st.session_state.pending = None
+    if st.session_state.result:
+        _render_result(st.session_state.result)
     else:
-        listing = ListingInput(
-            text=text,
-            image_paths=image_paths,
-            image_urls=image_urls,
-            optional_url=None if blocked_note else (website or None),
-            case_id=None if st.session_state.demo_case == PASTE else st.session_state.demo_case,
-        )
-        with result_box:
-            with st.spinner("Checking the listing"):
-                state = InvestigationState()
-                events = list(run_agent(listing, state))
-            report = {}
-            assessment = {}
-            extraction = {}
-            page_facts = []
-            pairs: list[list[str]] = []
-            for event in events:
-                if event.type == "final":
-                    report = event.payload.get("report") or {}
-                    assessment = event.payload.get("assessment") or {}
-                    extraction = event.payload.get("extraction") or {}
-                    page_facts = event.payload.get("page_facts") or []
-                elif event.type == "evidence":
-                    pair = (event.payload or {}).get("image_pair")
-                    if pair and pair[0] and Path(pair[0]).is_file():
-                        pairs.append(pair)
-            st.session_state.last_result = {
-                "report": report,
-                "assessment": assessment,
-                "extraction": extraction,
-                "page_facts": page_facts,
-                "events": events,
-                "pairs": pairs,
-                "signals": list(state.facts.observed_signals) if state.facts else [],
-                "image_count": len(set(listing.image_paths) | set(listing.image_urls)),
-                "blocked_note": platform_note or blocked_note,
-            }
-            _render_result(st.session_state.last_result)
-elif st.session_state.last_result:
-    with result_box:
-        _render_result(st.session_state.last_result)
-else:
-    with result_box:
         _render_empty()
