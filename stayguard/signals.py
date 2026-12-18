@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .listing_links import payment_urls
+
 # Spelling and a low price, by themselves, are intentionally not signals.
 _IRREVERSIBLE = re.compile(
     r"western union|moneygram|bitcoin|crypto(?:currency)?|krypto|gift card|geschenkkarte|"
@@ -62,6 +64,15 @@ def detect_signals(text: str) -> list[ObservedSignal]:
             return
         found.append(signal)
 
+    if payment_urls(blob):
+        add(
+            ObservedSignal(
+                signal_id="off_platform_payment_link",
+                kind="payment_request",
+                strength="strong",
+                claim="The listing includes a link to a payment page outside the booking platform.",
+            )
+        )
     if _INJECTION.search(blob):
         add(
             ObservedSignal(

@@ -65,6 +65,7 @@ def build_report(
     limitations = [
         "At most two images are searched per run.",
         "Phone numbers are checked for format, number type, and country. StayGuard does not place a call.",
+        "Photo GPS is checked only when the file still contains it. Booking and Airbnb pages are not opened.",
         "A low price or spelling mistakes are not treated as indicators on their own.",
     ]
     if state.cache_mode:

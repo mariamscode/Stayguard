@@ -14,6 +14,8 @@ from .compare_images import compare_images
 from .evidence import record_evidence
 from .fetch_page import fetch_page
 from .geocode import geocode_address
+from .photo_location import read_photo_location
+from .read_screenshot import read_screenshot
 from .reverse_image import reverse_image_search
 
 TOOLS: list[dict] = [
@@ -60,6 +62,24 @@ TOOLS: list[dict] = [
         },
     },
     {
+        "name": "read_photo_location",
+        "description": "Read GPS coordinates stored in a listing photo, if the file still has them.",
+        "parameters": {
+            "type": "object",
+            "properties": {"image_id": {"type": "string"}},
+            "required": ["image_id"],
+        },
+    },
+    {
+        "name": "read_screenshot",
+        "description": "Read listing text from a screenshot. Does not open Booking or Airbnb.",
+        "parameters": {
+            "type": "object",
+            "properties": {"image_id": {"type": "string"}},
+            "required": ["image_id"],
+        },
+    },
+    {
         "name": "check_contact",
         "description": (
             "Check a listing phone number and email locally for country consistency, "
@@ -100,6 +120,8 @@ REGISTRY: dict[str, callable] = {
     "compare_images": compare_images,
     "geocode_address": geocode_address,
     "fetch_page": fetch_page,
+    "read_photo_location": read_photo_location,
+    "read_screenshot": read_screenshot,
     "check_contact": check_contact,
     "record_evidence": record_evidence,
 }

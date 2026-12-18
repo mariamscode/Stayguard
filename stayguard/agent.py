@@ -20,6 +20,7 @@ from .intake import (
     parse_listing_text,
     proximity_claims,
 )
+from .listing_links import platform_urls
 from .prompts import SYSTEM_PROMPT
 from .report import build_report
 from .schemas import DISCLAIMER, Event, ListingFacts, ListingInput, Report, ToolResult
@@ -28,6 +29,8 @@ from .security import unwrap_untrusted
 from .signals import detect_signals
 from .state import InvestigationState, normalize_url
 from .tools import TOOLS, call_tool
+from .tools.photo_location import read_photo_location
+from .tools.read_screenshot import read_screenshot
 
 LISTING_ORIGIN = "stayguard://listing"
 _STOCK_WORDS = ("shutterstock", "getty images", "gettyimages", "dreamstime", "istock", "stock photo")
@@ -56,6 +59,15 @@ def run_agent(inp: ListingInput, state: InvestigationState) -> Iterator[Event]:
     state.extra["image_url_list"] = list(inp.image_urls)
     state.add_seen([LISTING_ORIGIN])
     _bind_images(state, inp)
+    screenshot_text, screenshot_events = _read_screenshots(state)
+    yield from screenshot_events
+    if screenshot_text.strip():
+        combined = f"{inp.text}\n{screenshot_text}"
+        state.extra["listing_text"] = combined
+        signals = detect_signals(combined)
+        facts = _merge_facts(facts, parse_listing_text(screenshot_text))
+        facts.observed_signals = [item.signal_id for item in signals]
+        state.facts = facts
     yield Event(
         type="plan",
         step=state.step,
@@ -181,6 +193,12 @@ def _result_blurb(name: str, result: dict) -> str:
         return f"distance {data.get('phash_distance')}"
     if name == "check_contact":
         return f"{len(data.get('findings') or [])} finding(s), no call placed"
+    if name == "read_photo_location":
+        if data.get("has_location"):
+            return f"{data.get('lat'):.4f}, {data.get('lon'):.4f}"
+        return "no location stored in the photo"
+    if name == "read_screenshot":
+        return data.get("method") or "no text read"
     if name == "fetch_page":
         return "page text received"
     return "ok"
@@ -213,8 +231,57 @@ def _record(state: InvestigationState, **kwargs) -> list[Event]:
     ]
 
 
+def _merge_facts(primary: ListingFacts, extra: ListingFacts) -> ListingFacts:
+    merged = primary.model_dump()
+    incoming = extra.model_dump()
+    for key, value in incoming.items():
+        if key == "observed_signals":
+            continue
+        if key == "claims":
+            for claim in value or []:
+                if claim not in merged["claims"]:
+                    merged["claims"].append(claim)
+            continue
+        if merged.get(key) in (None, "", []) and value not in (None, "", []):
+            merged[key] = value
+    return ListingFacts(**merged)
+
+
+def _show_local(state: InvestigationState, name: str, result: dict) -> list[Event]:
+    state.step += 1
+    badge = " cached" if result.get("cached") else ""
+    detail = result.get("error") or _result_blurb(name, result)
+    return [
+        Event(type="tool_call", step=state.step, text=name, payload={"tool": name, "args": {}}),
+        Event(
+            type="tool_result",
+            step=state.step,
+            text=f"{name}{badge}: {detail}",
+            payload={"tool": name, "result": result},
+        ),
+    ]
+
+
+def _read_screenshots(state: InvestigationState) -> tuple[str, list[Event]]:
+    chunks: list[str] = []
+    events: list[Event] = []
+    for image_id in list(state.images)[: config.MAX_IMAGES]:
+        result = read_screenshot(state, image_id)
+        events.extend(_show_local(state, "read_screenshot", result))
+        text = str((result.get("data") or {}).get("text") or "").strip()
+        if text:
+            chunks.append(text)
+    return "\n".join(chunks), events
+
+
 def _offline(inp: ListingInput, state: InvestigationState, signals) -> Iterator[Event]:
     facts = state.facts or ListingFacts()
+    if platform_urls(str(state.extra.get("listing_text") or inp.text)):
+        yield Event(
+            type="status",
+            step=state.step,
+            text="A Booking or Airbnb link is in the listing. That page was not opened.",
+        )
     for signal in signals:
         yield from _record(
             state,
@@ -413,6 +480,7 @@ def _address(state: InvestigationState, facts: ListingFacts, text: str) -> Itera
     )
     if top.get("lat") is None or top.get("lon") is None:
         return
+    yield from _photo_locations(state, float(top["lat"]), float(top["lon"]))
     for minutes, landmark in proximity_claims(text):
         landmark_query = ", ".join(
             part for part in (landmark, facts.city or "", facts.country or "") if part
@@ -444,6 +512,31 @@ def _address(state: InvestigationState, facts: ListingFacts, text: str) -> Itera
             match_context="NOT_APPLICABLE",
         )
         break
+
+
+def _photo_locations(state: InvestigationState, lat: float, lon: float) -> Iterator[Event]:
+    for image_id in list(state.images)[: config.MAX_IMAGES]:
+        result = read_photo_location(state, image_id)
+        yield from _show_local(state, "read_photo_location", result)
+        data = result.get("data") or {}
+        if not data.get("has_location"):
+            continue
+        km = haversine_km(lat, lon, float(data["lat"]), float(data["lon"]))
+        if km <= 25:
+            continue
+        strength = "strong" if km >= 80 else "moderate"
+        yield from _record(
+            state,
+            kind="contradiction",
+            status="RISK_INDICATOR",
+            claim=(
+                f"The photo {image_id} still contains a location about {km:.0f} km "
+                "from the geocoded address."
+            ),
+            source_urls=[LISTING_ORIGIN],
+            strength=strength,
+            image_id=image_id,
+        )
 
 
 def _website(state: InvestigationState, facts: ListingFacts, url: str | None) -> Iterator[Event]:
