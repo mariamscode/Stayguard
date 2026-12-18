@@ -57,16 +57,48 @@ TOOLS: list[dict] = [
     },
     {
         "name": "record_evidence",
-        "description": "Save one finding. Every source_url must already be in seen_urls.",
+        "description": (
+            "Save one finding. kind must be one of: image_reuse, address_check, "
+            "name_cross_check, official_site_match, price_plausibility, payment_request, "
+            "review_pattern, social_mentions, contradiction, other. "
+            "status must be VERIFIED, RISK_INDICATOR, MISSING or INCONCLUSIVE. "
+            "Every source_url must already have been returned by a tool in this run."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
-                "kind": {"type": "string"},
-                "status": {"type": "string"},
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "image_reuse",
+                        "address_check",
+                        "name_cross_check",
+                        "official_site_match",
+                        "price_plausibility",
+                        "payment_request",
+                        "review_pattern",
+                        "social_mentions",
+                        "contradiction",
+                        "other",
+                    ],
+                },
+                "status": {
+                    "type": "string",
+                    "enum": ["VERIFIED", "RISK_INDICATOR", "MISSING", "INCONCLUSIVE"],
+                },
                 "claim": {"type": "string"},
                 "source_urls": {"type": "array", "items": {"type": "string"}},
-                "strength": {"type": "string"},
-                "match_context": {"type": "string"},
+                "strength": {"type": "string", "enum": ["weak", "moderate", "strong"]},
+                "match_context": {
+                    "type": "string",
+                    "enum": [
+                        "SAME_PROPERTY",
+                        "DIFFERENT_PROPERTY",
+                        "STOCK_OR_GENERIC",
+                        "UNCLEAR",
+                        "NOT_APPLICABLE",
+                    ],
+                },
                 "image_id": {"type": "string"},
             },
             "required": ["kind", "status", "claim", "source_urls", "strength"],

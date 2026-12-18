@@ -1,0 +1,10 @@
+SYNTHETIC TEST LISTING
+StayGuard Synthetic Loft QX19
+Address: StayGuard Synthetic Street QX19 19, 1010 Vienna, Austria
+Price: 39 EUR per night
+Host: QX19 Host
+Payment: bank transfer before arrival
+Contact: qx19-host@example.invalid
+
+Bright loft in central Vienna, 5 minutes from the city centre.
+This listing is invented for the StayGuard demo. The photo is a Wikimedia Commons image of a different building.

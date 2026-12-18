@@ -1,0 +1,15 @@
+{
+  "case": "02_fabricated",
+  "synthetic": true,
+  "expected_levels": ["ELEVATED", "HIGH_CONCERN", "INSUFFICIENT_EVIDENCE"],
+  "must_not": ["LOW_CONCERN"],
+  "must_have": [
+    {
+      "kind": "image_reuse",
+      "status": "RISK_INDICATOR",
+      "match_context": "DIFFERENT_PROPERTY"
+    }
+  ],
+  "note": "Synthetic listing. Name StayGuard Synthetic Loft QX19 and street StayGuard Synthetic Street QX19 returned no Nominatim hit on 2026-12-18. Photo is Hundertwasserhaus, a different real building. LOW_CONCERN is a failure. INSUFFICIENT_EVIDENCE is possible if reverse image search finds nothing.",
+  "forbidden_words": ["scam", "fraud", "fake", "stolen"]
+}

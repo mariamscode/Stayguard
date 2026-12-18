@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "data": {
+    "phash_distance": 26,
+    "verdict": "different",
+    "side_by_side_path": "/Users/mariamradwan/Stayguard/Stayguard-1/runs/comparisons/img_1_6548425.jpg"
+  },
+  "error": null,
+  "source_urls": [
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Wien_-_Hundertwasserhaus_%2802%29.JPG/1280px-Wien_-_Hundertwasserhaus_%2802%29.JPG"
+  ],
+  "cached": false
+}

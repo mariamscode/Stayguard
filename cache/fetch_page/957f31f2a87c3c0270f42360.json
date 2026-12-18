@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "data": {
+    "title": "",
+    "markdown_excerpt": "![logo]()\n\n[Cookiebot by Usercentrics - opens in a new window](https://www.cookiebot.com/en/what-is-behind-powered-by-cookiebot/?utm_source=banner_cb&utm_medium=referral&utm_content=v2)\n\n- [Consent](#)\n- [Details](#)\n- [\\[#IABV2SETTINGS#\\]](#)\n- [About](#)\n\nThis website uses cookies\n\nWe use cookies to personalise content and ads, to provide social media features and to analyse our traffic. We also share information about your use of our site with our social media, advertising and analytics partners who may combine it with other information that you’ve provided to them or that they’ve collected from your use of their services. Further details can be found within our [privacy policy](https://www.sacher.com/en/privacy-policy/).\n\nShow more\n\n\\[#GPC\\_BANNER\\_ICON#]\n\n\\[#GPC\\_TOAST\\_TEXT#]\n\nConsen",
+    "final_url": "https://www.sacher.com/en/vienna/",
+    "truncated": true
+  },
+  "error": null,
+  "source_urls": [
+    "https://www.sacher.com/en/vienna/",
+    "https://www.sacher.com/en/vienna/"
+  ],
+  "cached": false
+}

@@ -1,0 +1,8 @@
+{
+  "case": "01_legit",
+  "synthetic": false,
+  "expected_levels": ["LOW_CONCERN", "INSUFFICIENT_EVIDENCE"],
+  "must_not": ["HIGH_CONCERN"],
+  "note": "Real documented hotel. LOW_CONCERN only if independent sources confirm name, address and photos. INSUFFICIENT_EVIDENCE is acceptable if tools fail. Never HIGH_CONCERN.",
+  "forbidden_words": ["scam", "fraud", "fake", "stolen"]
+}
