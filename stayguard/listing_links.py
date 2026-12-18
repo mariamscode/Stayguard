@@ -15,6 +15,8 @@ _PLATFORM_SUFFIXES = (
     "expedia.com",
     "agoda.com",
     "tripadvisor.com",
+    "tripadvisor.at",
+    "tripadvisor.co.uk",
 )
 
 _PAYMENT_SUFFIXES = (
@@ -75,3 +77,53 @@ def payment_urls(text: str, property_url: str | None = None) -> list[str]:
 
 def platform_urls(text: str) -> list[str]:
     return [url for url in extract_urls(text) if classify_url(url) == "platform"]
+
+
+_SUBPAGE_HINTS = (
+    "impressum",
+    "imprint",
+    "kontakt",
+    "contact",
+    "anfahrt",
+    "adresse",
+    "address",
+    "standort",
+    "location",
+    "about",
+    "ueber-uns",
+    "ueber",
+    "uber-uns",
+    "legal",
+)
+_SKIP_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf", ".svg", ".css", ".js", ".zip")
+
+
+def subpage_urls(links: list[str], page_url: str, limit: int = 2) -> list[str]:
+    """Pick a few same-site pages such as contact or imprint. Never another host."""
+    base_host = _host(page_url)
+    if not base_host:
+        return []
+    base_path = (urlparse(page_url).path or "/").rstrip("/").lower()
+    ranked: list[tuple[int, str]] = []
+    for raw in links or []:
+        url = (raw or "").strip()
+        host = _host(url)
+        if host != base_host or urlparse(url).scheme.lower() not in {"http", "https"}:
+            continue
+        path = (urlparse(url).path or "/").lower()
+        if path.rstrip("/") == base_path:
+            continue
+        if path.endswith(_SKIP_SUFFIXES):
+            continue
+        hint = next((index for index, word in enumerate(_SUBPAGE_HINTS) if word in path), None)
+        if hint is None:
+            continue
+        ranked.append((hint, url.split("#", 1)[0]))
+    ranked.sort(key=lambda item: item[0])
+    chosen: list[str] = []
+    for _, url in ranked:
+        if url not in chosen:
+            chosen.append(url)
+        if len(chosen) >= limit:
+            break
+    return chosen

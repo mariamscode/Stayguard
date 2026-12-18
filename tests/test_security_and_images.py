@@ -7,7 +7,7 @@ from stayguard import config
 from stayguard.cache import cached_call
 from stayguard.config import get_settings
 from stayguard.schemas import ToolResult
-from stayguard.security import save_upload, static_block_reason
+from stayguard.security import extract_pdf_text, save_upload, static_block_reason
 from stayguard.state import InvestigationState
 from stayguard.tools.compare_images import compare_images
 
@@ -37,6 +37,38 @@ def test_upload_accepts_png_and_rejects_text(tmp_path, monkeypatch):
         assert "JPEG" in str(exc)
     else:
         raise AssertionError("text upload should fail")
+
+
+def _pdf_with_text(text: str) -> bytes:
+    stream = f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode("latin-1")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    chunks = [b"%PDF-1.4\n"]
+    offsets = [0]
+    for index, body in enumerate(objects, start=1):
+        offsets.append(sum(len(part) for part in chunks))
+        chunks.append(f"{index} 0 obj\n".encode() + body + b"\nendobj\n")
+    xref_at = sum(len(part) for part in chunks)
+    xref = [f"xref\n0 {len(objects) + 1}\n".encode(), b"0000000000 65535 f \n"]
+    for offset in offsets[1:]:
+        xref.append(f"{offset:010d} 00000 n \n".encode())
+    trailer = (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n".encode()
+    )
+    return b"".join(chunks + xref + [trailer])
+
+
+def test_pdf_upload_text_is_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RUNS_DIR", tmp_path)
+    saved = save_upload("listing.pdf", _pdf_with_text("Name: See Villa"))
+    assert saved.suffix == ".pdf"
+    assert "See Villa" in extract_pdf_text(saved)
 
 
 def test_mirror_distance_is_zero(tmp_path, monkeypatch):

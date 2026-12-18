@@ -73,31 +73,88 @@ def sanitize_filename(name: str) -> str:
     return cleaned or "upload"
 
 
+def _store_upload(filename: str, data: bytes, suffix: str) -> Path:
+    from . import config
+
+    config.RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    cleaned = sanitize_filename(filename)
+    if not cleaned.lower().endswith(suffix):
+        cleaned = f"{Path(cleaned).stem}{suffix}"
+    dest = config.RUNS_DIR / cleaned
+    if dest.exists():
+        dest = config.RUNS_DIR / f"{dest.stem}_{len(data)}{dest.suffix}"
+    dest.write_bytes(data)
+    return dest
+
+
+def extract_pdf_text(path: Path, max_pages: int = 12, max_chars: int = 40000) -> str:
+    """Read text from a PDF. Returns an empty string when the file has none."""
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(str(path))
+        parts: list[str] = []
+        for page in list(reader.pages)[:max_pages]:
+            parts.append(page.extract_text() or "")
+        return "\n".join(parts)[:max_chars].strip()
+    except Exception:
+        return ""
+
+
+def extract_pdf_images(path: Path, limit: int = 2) -> list[Path]:
+    """Save up to `limit` real photos embedded in a PDF. Skips icons. Never raises."""
+    saved: list[Path] = []
+    try:
+        from pypdf import PdfReader
+
+        reader = PdfReader(str(path))
+    except Exception:
+        return []
+    for page in list(reader.pages)[:12]:
+        try:
+            images = list(page.images)
+        except Exception:
+            continue
+        for image in images:
+            if len(saved) >= limit:
+                return saved
+            data = getattr(image, "data", b"") or b""
+            if len(data) < 20_000 or len(data) > MAX_UPLOAD_BYTES:
+                continue
+            try:
+                saved.append(save_upload(getattr(image, "name", None) or "listing-photo.jpg", data))
+            except ValueError:
+                continue
+    return saved
+
+
 def save_upload(filename: str, data: bytes) -> Path:
-    """Store a JPEG, PNG, or WebP upload under runs/. Rejects other bytes."""
+    """Store a JPEG, PNG, WebP, or PDF upload under runs/. Rejects other bytes."""
     from io import BytesIO
 
     from PIL import Image, UnidentifiedImageError
 
-    from . import config
-
     if len(data) > MAX_UPLOAD_BYTES:
-        raise ValueError("image is larger than 25 MiB")
+        raise ValueError("file is larger than 25 MiB")
+    suffix = Path(filename or "").suffix.lower()
+    if suffix == ".pdf" or data.startswith(b"%PDF-"):
+        if not data.startswith(b"%PDF-"):
+            raise ValueError("file is not a PDF")
+        return _store_upload(filename or "listing.pdf", data, ".pdf")
     try:
         with Image.open(BytesIO(data)) as probe:
             probe.verify()
         with Image.open(BytesIO(data)) as image:
             kind = image.format
     except (UnidentifiedImageError, OSError) as exc:
-        raise ValueError("image must be JPEG, PNG, or WebP") from exc
+        raise ValueError("file must be a JPEG, PNG, WebP, or PDF") from exc
     if kind not in ALLOWED_IMAGE_FORMATS:
-        raise ValueError("image must be JPEG, PNG, or WebP")
-    config.RUNS_DIR.mkdir(parents=True, exist_ok=True)
-    dest = config.RUNS_DIR / f"{sanitize_filename(filename)}"
-    if dest.exists():
-        dest = config.RUNS_DIR / f"{dest.stem}_{len(data)}{dest.suffix}"
-    dest.write_bytes(data)
-    return dest
+        raise ValueError("file must be a JPEG, PNG, WebP, or PDF")
+    ext = { "JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp" }[kind]
+    stored_name = filename or f"upload{ext}"
+    if Path(stored_name).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+        stored_name = f"{Path(stored_name).stem}{ext}"
+    return _store_upload(stored_name, data, Path(stored_name).suffix.lower())
 
 
 def _host_blocked(host: str) -> bool:

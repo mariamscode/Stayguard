@@ -1,6 +1,8 @@
 """Read a permitted public page. Booking, Airbnb and private hosts are refused."""
 from __future__ import annotations
 
+import re
+
 import requests
 
 from .. import config
@@ -8,6 +10,24 @@ from ..cache import cached_call
 from ..schemas import ToolResult
 from ..security import assert_public_url, static_block_reason, wrap_untrusted
 from ..state import InvestigationState, normalize_url
+
+
+_HREF = re.compile(r"""href\s*=\s*["']([^"'#]+)["']""", re.IGNORECASE)
+_MD_LINK = re.compile(r"\[[^\]]+\]\((https?://[^)\s]+)\)", re.IGNORECASE)
+
+
+def _html_links(raw: str, base: str) -> list[str]:
+    from urllib.parse import urljoin
+
+    found: list[str] = []
+    for href in _HREF.findall(raw or ""):
+        target = href.strip()
+        if not target or target.lower().startswith(("mailto:", "tel:", "javascript:")):
+            continue
+        absolute = urljoin(base, target).split("#", 1)[0]
+        if absolute not in found:
+            found.append(absolute)
+    return found
 
 
 def _html_to_text(raw: str) -> str:
@@ -54,13 +74,19 @@ def _live(url: str, max_chars: int) -> dict:
             source_urls=[final_url],
         ).model_dump()
     body = response.text or ""
+    links = _html_links(body, final_url)
     content_type = response.headers.get("Content-Type", "")
     if "html" in content_type or body.lstrip().startswith("<"):
         body = _html_to_text(body)
     excerpt = wrap_untrusted(body[:max_chars])
     return ToolResult(
         ok=True,
-        data={"title": "", "markdown_excerpt": excerpt, "final_url": normalize_url(final_url)},
+        data={
+            "title": "",
+            "markdown_excerpt": excerpt,
+            "final_url": normalize_url(final_url),
+            "links": links,
+        },
         source_urls=[normalize_url(final_url)],
     ).model_dump()
 
@@ -75,14 +101,23 @@ def _olostep(url: str, max_chars: int) -> dict | None:
         result = Olostep(api_key=settings.olostep_api_key).scrapes.create(
             url_to_scrape=url,
             formats=["markdown"],
+            links_on_page={"absolute_links": True},
         )
         markdown = getattr(result, "markdown_content", None) or ""
         if not markdown:
             return None
+        links = list(getattr(result, "links_on_page", None) or [])
+        if not links:
+            links = _MD_LINK.findall(markdown)
         final = normalize_url(url)
         return ToolResult(
             ok=True,
-            data={"title": "", "markdown_excerpt": wrap_untrusted(markdown[:max_chars]), "final_url": final},
+            data={
+                "title": "",
+                "markdown_excerpt": wrap_untrusted(markdown[:max_chars]),
+                "final_url": final,
+                "links": links,
+            },
             source_urls=[final],
         ).model_dump()
     except Exception:

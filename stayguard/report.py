@@ -59,6 +59,9 @@ def build_report(
         summary = sanitize_text(draft.summary).strip() or _summary(state, risk_level)
 
     summary = sanitize_text(summary).strip()
+    note = sanitize_text(str(state.extra.get("review_note") or "")).strip()
+    if note and note not in summary:
+        summary = f"{note} {summary}".strip()
     if DISCLAIMER not in summary:
         summary = f"{summary} {DISCLAIMER}".strip()
 
@@ -66,7 +69,9 @@ def build_report(
         "At most two images are searched per run.",
         "Phone numbers are checked for format, number type, and country. StayGuard does not place a call.",
         "Photo GPS is checked only when the file still contains it. Booking and Airbnb pages are not opened.",
+        "Besides the page you give, at most two other pages on that same website are read.",
         "A low price or spelling mistakes are not treated as indicators on their own.",
+        "Reviews are read from the text or PDF you upload. They are not confirmed by opening Airbnb.",
     ]
     if state.cache_mode:
         limitations.append("This run replayed saved tool results.")

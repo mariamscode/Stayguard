@@ -8,6 +8,7 @@ import json
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import urlparse
 
 from . import config
 from .cases import load_case
@@ -20,9 +21,15 @@ from .intake import (
     parse_listing_text,
     proximity_claims,
 )
-from .listing_links import platform_urls
+from .listing_links import platform_urls, subpage_urls
 from .prompts import SYSTEM_PROMPT
+from .assess import assess_listing
+from .extract import extract_listing
+from .page_facts import extract_page
+from .photos import listing_photo_urls
+from .site_relevance import NOT_ASSESSED_MESSAGE, classify_site, relevance_urls
 from .report import build_report
+from .reviews import read_reviews
 from .schemas import DISCLAIMER, Event, ListingFacts, ListingInput, Report, ToolResult
 from .scoring import score
 from .security import unwrap_untrusted
@@ -38,6 +45,7 @@ _STOCK_WORDS = ("shutterstock", "getty images", "gettyimages", "dreamstime", "is
 
 def run_agent(inp: ListingInput, state: InvestigationState) -> Iterator[Event]:
     """Run intake, tools, scoring, and the report."""
+    inp = inp.model_copy(update={"image_urls": listing_photo_urls(list(inp.image_urls), limit=8)})
     settings = get_settings()
     state.cache_mode = settings.replay
     state.started_at = time.time()
@@ -49,6 +57,11 @@ def run_agent(inp: ListingInput, state: InvestigationState) -> Iterator[Event]:
         step=0,
         text=f"Intake: {image_count} image reference(s). Mode: {settings.mode}.",
     )
+    if not inp.text.strip() and inp.optional_url:
+        adopted, adopt_events = _adopt_page(state, inp.optional_url)
+        yield from adopt_events
+        if adopted:
+            inp = inp.model_copy(update={"text": adopted})
     facts = _intake(inp)
     signals = detect_signals(inp.text)
     facts.observed_signals = [item.signal_id for item in signals]
@@ -73,6 +86,7 @@ def run_agent(inp: ListingInput, state: InvestigationState) -> Iterator[Event]:
         step=state.step,
         text=_plan_sentence(facts, image_count, signals),
     )
+    yield from _reviews(state)
 
     use_model = settings.mode == "live" and bool(settings.xai_api_key)
     if use_model:
@@ -95,7 +109,30 @@ def run_agent(inp: ListingInput, state: InvestigationState) -> Iterator[Event]:
     yield from _cover_gaps(state)
     level = score(state.ledger)
     report = build_report(state, level)
-    yield Event(type="final", step=state.step, text=report.summary, payload={"report": report.model_dump()})
+    extraction = extract_listing(
+        str(state.extra.get("listing_text") or inp.text),
+        images_present=image_count > 0,
+        source_url=inp.optional_url,
+    )
+    page_facts = list(state.extra.get("page_facts") or [])
+    assessment = assess_listing(
+        extraction,
+        state.ledger,
+        site_relevance=state.extra.get("site_relevance"),
+        page_facts=page_facts,
+        source_text=str(state.extra.get("listing_text") or inp.text),
+    )
+    yield Event(
+        type="final",
+        step=state.step,
+        text=assessment["summary"],
+        payload={
+            "report": report.model_dump(),
+            "assessment": assessment,
+            "extraction": extraction,
+            "page_facts": page_facts,
+        },
+    )
 
 
 run_investigation = run_agent
@@ -274,13 +311,33 @@ def _read_screenshots(state: InvestigationState) -> tuple[str, list[Event]]:
     return "\n".join(chunks), events
 
 
+def _reviews(state: InvestigationState) -> Iterator[Event]:
+    found = read_reviews(str(state.extra.get("listing_text") or ""))
+    if found is None:
+        return
+    state.extra["review_note"] = found.summary
+    yield Event(type="status", step=state.step, text=found.summary)
+    yield from _record(
+        state,
+        kind="review_pattern",
+        status=found.status,
+        claim=found.claim,
+        source_urls=[LISTING_ORIGIN],
+        strength=found.strength,
+        match_context="NOT_APPLICABLE",
+    )
+
+
 def _offline(inp: ListingInput, state: InvestigationState, signals) -> Iterator[Event]:
     facts = state.facts or ListingFacts()
     if platform_urls(str(state.extra.get("listing_text") or inp.text)):
         yield Event(
             type="status",
             step=state.step,
-            text="A Booking or Airbnb link is in the listing. That page was not opened.",
+            text=(
+                "A Booking, Airbnb, or Tripadvisor link is in the listing. "
+                "That page was not opened. Paste the listing text, a screenshot, or a PDF instead."
+            ),
         )
     for signal in signals:
         yield from _record(
@@ -439,11 +496,23 @@ def _classify(match: dict, facts: ListingFacts) -> str:
 def _address(state: InvestigationState, facts: ListingFacts, text: str) -> Iterator[Event]:
     query = address_query(facts)
     if not query:
+        yield from _record(
+            state,
+            kind="address_check",
+            status="MISSING",
+            claim="The address check was not completed.",
+            source_urls=[],
+            strength="weak",
+            missing_reason="the uploaded text has no street address",
+        )
         return
     yield Event(type="plan", step=state.step, text="Look up the stated address and compare it with any walking-time claim.")
     result, events = _tool(state, "geocode_address", {"address": query})
     yield from events
     if not result.get("ok"):
+        error = result.get("error") or "geocoder failed"
+        if str(error).startswith("replay cache miss"):
+            error = "this address is not in the saved results; switch to live to look it up"
         yield from _record(
             state,
             kind="address_check",
@@ -451,7 +520,7 @@ def _address(state: InvestigationState, facts: ListingFacts, text: str) -> Itera
             claim="The address lookup did not complete.",
             source_urls=[],
             strength="weak",
-            missing_reason=result.get("error") or "geocoder failed",
+            missing_reason=error,
         )
         return
     results = (result.get("data") or {}).get("results") or []
@@ -539,8 +608,177 @@ def _photo_locations(state: InvestigationState, lat: float, lon: float) -> Itera
         )
 
 
+def _optional_fetch(state: InvestigationState, url: str, max_chars: int) -> tuple[dict, list[Event]]:
+    """Fetch one extra page without letting a miss stop the rest of the check."""
+    settings = get_settings()
+    if state.extra.get("stop_tools"):
+        return ToolResult(ok=False, error="tool calls stopped").model_dump(), []
+    if time.time() - state.started_at > settings.wall_clock_s or state.tool_calls >= settings.max_steps:
+        return ToolResult(ok=False, error="limit").model_dump(), []
+    state.step += 1
+    state.tool_calls += 1
+    result = call_tool(state, "fetch_page", {"url": url, "max_chars": max_chars})
+    state.tool_log.append(
+        {"tool": "fetch_page", "args": {"url": url}, "ok": bool(result.get("ok")), "cached": bool(result.get("cached"))}
+    )
+    badge = " cached" if result.get("cached") else ""
+    detail = result.get("error") or _result_blurb("fetch_page", result)
+    events = [
+        Event(type="tool_call", step=state.step, text="fetch_page", payload={"tool": "fetch_page", "args": {"url": url}}),
+        Event(
+            type="tool_result",
+            step=state.step,
+            text=f"fetch_page{badge}: {detail}",
+            payload={"tool": "fetch_page", "result": result},
+        ),
+    ]
+    return result, events
+
+
+def _read_more_for_relevance(state: InvestigationState, url: str, links: list[str]) -> tuple[str, list[Event]]:
+    extra: list[str] = []
+    events: list[Event] = []
+    for page in relevance_urls(links, url, limit=3):
+        result, tool_events = _optional_fetch(state, page, 4000)
+        events.extend(tool_events)
+        if not result.get("ok"):
+            continue
+        text = unwrap_untrusted((result.get("data") or {}).get("markdown_excerpt") or "").strip()
+        if text:
+            extra.append(text)
+            _remember_page(state, page, text)
+    return "\n".join(extra), events
+
+
+def _listing_points_at(state: InvestigationState, url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+    text = str(state.extra.get("listing_text") or "").lower()
+    return bool(host) and host in text
+
+
+def _gate_website(
+    state: InvestigationState, url: str, excerpt: str, links: list[str]
+) -> tuple[dict, str, list[Event]]:
+    """Classify the home page before any other website check."""
+    verdict = classify_site(excerpt, links)
+    events: list[Event] = []
+    combined = excerpt
+    if verdict["confidence"] == "low":
+        more, more_events = _read_more_for_relevance(state, url, links)
+        events.extend(more_events)
+        if more:
+            combined = f"{excerpt}\n{more}".strip()
+            verdict = classify_site(combined, links)
+    verdict["listed_by_host"] = _listing_points_at(state, url)
+    state.extra["site_relevance"] = verdict
+    if verdict["category"] in {"unrelated", "travel_related_other"} or (
+        verdict["category"] == "parked_or_empty" and not verdict["listed_by_host"]
+    ):
+        state.extra["website_not_assessed"] = True
+        events.append(Event(type="status", step=state.step, text=NOT_ASSESSED_MESSAGE))
+    elif verdict["category"] == "parked_or_empty":
+        events.append(
+            Event(
+                type="status",
+                step=state.step,
+                text="The website the listing points to looks parked or empty.",
+            )
+        )
+    elif verdict["category"] == "unreachable":
+        events.append(Event(type="status", step=state.step, text="The website could not be read."))
+    return verdict, combined, events
+
+
+def _remember_page(state: InvestigationState, url: str, text: str) -> None:
+    pages = state.extra.setdefault("page_facts", [])
+    if any(item.get("url") == url for item in pages):
+        return
+    pages.append(extract_page(text, url))
+
+
+def _same_site_text(state: InvestigationState, page_url: str, links: list[str]) -> tuple[str, list[Event]]:
+    chunks: list[str] = []
+    events: list[Event] = []
+    pages = subpage_urls(links, page_url, limit=2)
+    if not pages:
+        return "", events
+    events.append(
+        Event(
+            type="plan",
+            step=state.step,
+            text="Read up to two pages on the same website, such as contact or imprint.",
+        )
+    )
+    for url in pages:
+        result, tool_events = _optional_fetch(state, url, 4000)
+        events.extend(tool_events)
+        if not result.get("ok"):
+            continue
+        text = unwrap_untrusted((result.get("data") or {}).get("markdown_excerpt") or "").strip()
+        if text:
+            chunks.append(text)
+            _remember_page(state, url, text)
+    if chunks:
+        events.append(
+            Event(
+                type="status",
+                step=state.step,
+                text=f"Also read {len(chunks)} page(s) on the same website.",
+            )
+        )
+    return "\n".join(chunks), events
+
+
+def _adopt_page(state: InvestigationState, url: str) -> tuple[str, list[Event]]:
+    """Read a property page and use it as the listing when no text was pasted."""
+    events: list[Event] = [
+        Event(type="plan", step=state.step, text="Read the page you gave and use that text as the listing."),
+    ]
+    result, tool_events = _tool(state, "fetch_page", {"url": url, "max_chars": 6000})
+    events.extend(tool_events)
+    state.extra["page_fetched"] = True
+    if not result.get("ok"):
+        reason = result.get("error") or "page fetch failed"
+        if get_settings().replay and "cache" in reason.lower():
+            reason = "replay has no saved copy of this page; switch to live to read it"
+        events.extend(
+            _record(
+                state,
+                kind="official_site_match",
+                status="MISSING",
+                claim="The page you gave could not be read.",
+                source_urls=[],
+                strength="weak",
+                missing_reason=reason,
+            )
+        )
+        state.extra["site_relevance"] = classify_site("", [], unreachable=True)
+        return "", events
+    data = result.get("data") or {}
+    excerpt = unwrap_untrusted(data.get("markdown_excerpt") or "").strip()
+    if excerpt:
+        _remember_page(state, url, excerpt)
+    verdict, excerpt, gate_events = _gate_website(state, url, excerpt, data.get("links") or [])
+    events.extend(gate_events)
+    if verdict["category"] in {"unrelated", "travel_related_other", "parked_or_empty", "unreachable"}:
+        return "", events
+    extra, extra_events = _same_site_text(state, url, data.get("links") or [])
+    events.extend(extra_events)
+    if extra:
+        excerpt = f"{excerpt}\n{extra}".strip()
+    state.extra["page_is_listing"] = True
+    events.append(
+        Event(
+            type="status",
+            step=state.step,
+            text="The page text is the listing for this check. It is not a second, independent source.",
+        )
+    )
+    return excerpt, events
+
+
 def _website(state: InvestigationState, facts: ListingFacts, url: str | None) -> Iterator[Event]:
-    if not url:
+    if not url or state.extra.get("page_fetched"):
         return
     yield Event(type="plan", step=state.step, text="Read the property page named in the listing and compare the name.")
     result, events = _tool(state, "fetch_page", {"url": url, "max_chars": 6000})
@@ -555,9 +793,29 @@ def _website(state: InvestigationState, facts: ListingFacts, url: str | None) ->
             strength="weak",
             missing_reason=result.get("error") or "page fetch failed",
         )
+        state.extra["site_relevance"] = classify_site("", [], unreachable=True)
         return
     data = result.get("data") or {}
     excerpt = unwrap_untrusted(data.get("markdown_excerpt") or "")
+    if excerpt.strip():
+        _remember_page(state, url, excerpt)
+    verdict, excerpt, gate_events = _gate_website(state, url, excerpt, data.get("links") or [])
+    yield from gate_events
+    if verdict["category"] in {"unrelated", "travel_related_other", "parked_or_empty", "unreachable"}:
+        if verdict["category"] == "parked_or_empty" and verdict.get("listed_by_host"):
+            yield from _record(
+                state,
+                kind="other",
+                status="RISK_INDICATOR",
+                claim="The website given with the listing looks parked or empty.",
+                source_urls=[normalize_url(url)] if normalize_url(url) in state.seen_urls else [LISTING_ORIGIN],
+                strength="moderate",
+            )
+        return
+    extra, extra_events = _same_site_text(state, url, data.get("links") or [])
+    yield from extra_events
+    if extra:
+        excerpt = f"{excerpt}\n{extra}"
     final_url = (result.get("source_urls") or [normalize_url(url)])[0]
     page_signals = detect_signals(excerpt)
     injected = any(item.signal_id == "prompt_injection" for item in page_signals)
@@ -662,7 +920,7 @@ def _cover_gaps(state: InvestigationState) -> Iterator[Event]:
             claim="The image check was not completed.",
             source_urls=[],
             strength="weak",
-            missing_reason="no image evidence was recorded",
+            missing_reason="no photo was available to check",
         )
     if "address" in gaps:
         yield from _record(

@@ -9,12 +9,16 @@ import streamlit as st
 
 from stayguard.agent import run_agent
 from stayguard.cases import case_dirs, load_case
+from stayguard.language import translate_quote
+from stayguard.listing_links import platform_urls
 from stayguard.config import REPLAY_BANNER, TESTCASES_DIR, get_settings
 from stayguard.schemas import DISCLAIMER, RISK_LEVEL_TEXT, ListingInput
-from stayguard.security import sanitize_text, save_upload, static_block_reason
+from stayguard.security import extract_pdf_images, extract_pdf_text, sanitize_text, save_upload, static_block_reason
+from stayguard.snapshot import load_snapshot
 from stayguard.state import InvestigationState
 
 PASTE = "(paste a listing)"
+OPEN = "(open page)"
 CASE_LABELS = {
     "01_legit": "01 · Real hotel",
     "02_fabricated": "02 · Photo of another building",
@@ -41,6 +45,8 @@ LEVEL_STYLE = {
 def _case_label(name: str) -> str:
     if name == PASTE:
         return "Paste your own listing"
+    if name == OPEN:
+        return "Open page"
     return CASE_LABELS.get(name, name)
 
 
@@ -53,9 +59,37 @@ def _init_state() -> None:
     st.session_state.setdefault("last_result", None)
 
 
+def _apply_open_page() -> None:
+    loaded = load_snapshot(Path("runs/inbox/latest.json"))
+    st.session_state.last_result = None
+    st.session_state.example_paths = []
+    if loaded is None:
+        st.session_state.listing_text = ""
+        st.session_state.property_url = ""
+        st.session_state.example_urls = []
+        st.session_state.case_note = (
+            "No open page yet. Start the bridge and click Check this page in the extension."
+        )
+        return
+    st.session_state.listing_text = loaded["text"]
+    st.session_state.property_url = loaded["page_url"]
+    st.session_state.example_urls = list(loaded["image_urls"])
+    if loaded["blocked_page"]:
+        st.session_state.case_note = (
+            "This tab is a booking platform. The text and photos are checked. The link is not opened."
+        )
+    else:
+        st.session_state.case_note = (
+            "Read from the open tab. Awards and logos are not treated as room photos."
+        )
+
+
 def _apply_demo_case() -> None:
     chosen = st.session_state.demo_case
     st.session_state.last_result = None
+    if chosen == OPEN:
+        _apply_open_page()
+        return
     if chosen == PASTE:
         st.session_state.listing_text = ""
         st.session_state.property_url = ""
@@ -79,14 +113,25 @@ def _clear_result() -> None:
     st.session_state.last_result = None
 
 
+PLATFORM_NOTICE = (
+    "Booking, Airbnb, and Tripadvisor links are not opened. "
+    "The information on those sites cannot be checked from the link, for data-protection reasons. "
+    "Copy the listing text, upload a screenshot, or upload a PDF."
+)
+
+
+def _platform_notice(text: str, url: str) -> str | None:
+    if url and static_block_reason(url) == "platform is blocked":
+        return PLATFORM_NOTICE
+    if platform_urls(text or ""):
+        return PLATFORM_NOTICE
+    return None
+
+
 def _website_message(url: str) -> str | None:
     reason = static_block_reason(url)
     if reason == "platform is blocked":
-        return (
-            "This is a booking-platform link. StayGuard does not open Booking, Airbnb, "
-            "Vrbo, Expedia, Agoda, or Tripadvisor. Paste the listing text instead. "
-            "The check below uses the text and photos only."
-        )
+        return PLATFORM_NOTICE
     if reason:
         return (
             "This website link cannot be opened. Use the property's own public "
@@ -114,22 +159,162 @@ def _show_rows(title: str, rows: list[str]) -> None:
 def _render_empty() -> None:
     with st.container(border=True, height="stretch"):
         st.subheader("Result", icon=":material/fact_check:")
-        st.markdown("The concern level shows up here.")
-        st.caption(
-            "Paste the listing text, add up to two photos, and optionally the property's own website."
-        )
+        st.markdown("The risk level shows up here.")
+        st.caption("First the risk, then the evidence, then what is still open, and last the next steps.")
+
+
+def _source_quote(quote: str) -> str:
+    text = sanitize_text(quote or "").strip()
+    if not text or text.startswith(("The ", "This ", "OpenStreetMap", "A ", "No ", "StayGuard ")):
+        return ""
+    return text
+
+
+def _quote_line(quote: str, translation: str = "") -> None:
+    text = _source_quote(quote)
+    if not text:
+        return
+    english = translation or text
+    st.caption(f'Quote: "{text}" (translation: "{english}")')
+
+
+def _render_assessment(assessment: dict) -> None:
+    risk = assessment.get("risk") or "low"
+    confidence = {"low": "low", "medium": "medium", "high": "high"}.get(assessment.get("confidence"), "low")
+    titles = {
+        "low": "Low risk",
+        "medium": "Medium risk",
+        "high": "High risk",
+        "not_assessed": "Not assessed",
+    }
+    styles = {"low": "success", "medium": "warning", "high": "error", "not_assessed": "info"}
+    alert = {"success": st.success, "warning": st.warning, "error": st.error, "info": st.info}[styles.get(risk, "info")]
+    alert(sanitize_text(assessment.get("summary") or ""), icon=":material/policy:", title=titles.get(risk, "Result"))
+    language = assessment.get("source_language") or "und"
+    st.caption(f"Confidence: {confidence}. Source language: {language}.")
+
+    protective = assessment.get("protective_signals") or []
+    if protective:
+        with st.container(border=True):
+            st.markdown("**In favor**")
+            st.caption("This is in the text, or it was checked.")
+            for item in protective:
+                st.write(sanitize_text(item.get("finding") or ""))
+                _quote_line(item.get("quote") or "", item.get("translation") or "")
+
+    indicators = assessment.get("risk_indicators") or []
+    if indicators:
+        with st.container(border=True):
+            st.markdown("**Pay attention**")
+            st.caption("Each point has a quote.")
+            for item in indicators:
+                st.write(sanitize_text(item.get("finding") or ""))
+                _quote_line(item.get("quote") or "", item.get("translation") or "")
+
+    problems = assessment.get("input_problems") or []
+    if problems:
+        with st.container(border=True):
+            st.markdown("**Input problem**")
+            for item in problems:
+                st.write(sanitize_text(item))
+
+    pending = assessment.get("checks_not_completed") or []
+    if pending:
+        with st.container(border=True):
+            st.markdown("**Not checked**")
+            st.caption("These steps are missing. They do not raise the risk.")
+            for item in pending:
+                label = sanitize_text(item.get("check") or "Schritt")
+                reason = sanitize_text(item.get("reason") or "")
+                st.write(f"{label}: {reason}")
+
+    steps = assessment.get("next_steps") or []
+    if steps:
+        with st.container(border=True):
+            st.markdown("**Next steps**")
+            st.caption("What you can do next.")
+            for number, step in enumerate(steps, start=1):
+                st.write(f"{number}. {sanitize_text(step)}")
+
+
+_PAGE_LABELS = {
+    "home": "Startseite",
+    "imprint": "Impressum",
+    "contact": "Kontakt",
+    "terms": "Bedingungen",
+    "booking": "Buchung",
+    "rooms": "Zimmer",
+    "about": "About",
+    "privacy": "Datenschutz",
+    "other": "Page",
+}
+
+
+def _render_page_facts(pages: list[dict]) -> None:
+    if not pages:
+        return
+    with st.container(border=True):
+        st.markdown("**From the website**")
+        st.caption("Only what is written on the page that was read. This is not a judgement.")
+        for page in pages:
+            kind = _PAGE_LABELS.get(page.get("page_type") or "", "Seite")
+            st.markdown(f"**{kind}**")
+            if page.get("url"):
+                st.caption(sanitize_text(page["url"]))
+            address = page.get("address") or {}
+            place = ", ".join(
+                part
+                for part in (
+                    address.get("street"),
+                    " ".join(bit for bit in (address.get("postal_code"), address.get("city")) if bit),
+                    address.get("region"),
+                    address.get("country"),
+                )
+                if part
+            )
+            rows = [
+                ("Name", page.get("property_name")),
+                ("Legal entity", page.get("legal_entity")),
+                ("Address", place or None),
+                ("Phone", ", ".join(page.get("phones") or [])),
+                ("Email", ", ".join(page.get("emails") or [])),
+                ("VAT ID", page.get("vat_id")),
+                ("Company register", page.get("company_register_no")),
+                ("Authority", page.get("chamber_or_authority")),
+                ("Payment", ", ".join(page.get("payment_methods") or [])),
+            ]
+            bank = page.get("bank_details") or {}
+            if bank.get("iban"):
+                holder = bank.get("account_holder") or ""
+                rows.append(("IBAN", f"{bank['iban']} {holder}".strip()))
+            prepay = page.get("prepayment") or {}
+            if prepay.get("required") is True:
+                detail = " ".join(bit for bit in (prepay.get("share"), prepay.get("deadline")) if bit)
+                rows.append(("Prepayment", detail or "mentioned"))
+            elif prepay.get("required") is False:
+                rows.append(("Prepayment", "not required"))
+            for label, value in rows:
+                if value:
+                    st.write(f"{label}: {sanitize_text(str(value))}")
+            for quote in page.get("pressure_language") or []:
+                shown = sanitize_text(quote)
+                st.caption(f'Quote: "{shown}" (translation: "{sanitize_text(translate_quote(shown))}")')
 
 
 def _render_result(bundle: dict) -> None:
     report = bundle.get("report") or {}
+    assessment = bundle.get("assessment") or {}
     with st.container(border=True):
         st.subheader("Result", icon=":material/fact_check:")
         if bundle.get("blocked_note"):
             st.error(bundle["blocked_note"], icon=":material/link_off:")
-        _show_level(report.get("risk_level", ""))
-        summary = sanitize_text(report.get("summary") or "")
-        if summary:
-            st.write(summary)
+        if assessment:
+            _render_assessment(assessment)
+        else:
+            _show_level(report.get("risk_level", ""))
+            summary = sanitize_text(report.get("summary") or "")
+            if summary:
+                st.write(summary)
         pairs = bundle.get("pairs") or []
         if pairs:
             st.markdown("**Photos**")
@@ -143,16 +328,28 @@ def _render_result(bundle: dict) -> None:
                 if pair[1]:
                     columns[1].caption("Possible match")
                     columns[1].write(pair[1])
+        _render_page_facts(bundle.get("page_facts") or [])
+        extraction = bundle.get("extraction") or {}
+        page_facts = bundle.get("page_facts") or []
+        if extraction or page_facts:
+            with st.expander("Extracted details"):
+                st.caption("Only what is actually in the text or on the page.")
+                if extraction:
+                    st.json(extraction)
+                if page_facts:
+                    st.json(page_facts)
+        st.caption(DISCLAIMER)
+
+    with st.expander("Technical details", icon=":material/timeline:"):
         _show_rows("Consistent", report.get("verified") or [])
         _show_rows("Indicators", report.get("risk_indicators") or [])
         _show_rows("Missing", report.get("missing") or [])
-        _show_rows("Inconclusive", report.get("inconclusive") or [])
-        _show_rows("Next steps", report.get("next_steps") or [])
+        inconclusive = report.get("inconclusive") or []
+        reviews = [row for row in inconclusive if "review" in row.lower()]
+        _show_rows("Reviews", reviews)
+        _show_rows("Inconclusive", [row for row in inconclusive if row not in reviews])
         for line in report.get("limitations") or []:
             st.caption(sanitize_text(line))
-        st.caption(DISCLAIMER)
-
-    with st.expander("How this was checked", icon=":material/timeline:"):
         signals = bundle.get("signals") or []
         if signals:
             st.caption("Text signals: " + ", ".join(signals))
@@ -202,12 +399,14 @@ with st.sidebar:
     folders = [path.name for path in case_dirs()]
     st.selectbox(
         "Example",
-        [PASTE, *folders],
+        [PASTE, OPEN, *folders],
         format_func=_case_label,
         key="demo_case",
         on_change=_apply_demo_case,
         help="Loads a prepared listing. You can still edit the text before checking.",
     )
+    if st.session_state.get("demo_case") == OPEN and st.button("Reload open page"):
+        _apply_open_page()
     st.caption("Contact check is local. StayGuard does not call the number or open Booking or Airbnb.")
     if settings.mode == "live" and not settings.xai_api_key:
         st.caption("No XAI_API_KEY. A live run uses the offline checks.")
@@ -224,7 +423,7 @@ with st.sidebar:
 st.title("StayGuard", icon=":material/shield:")
 st.caption(DISCLAIMER)
 st.markdown(
-    "Paste a listing, add photos, and optionally the property's own website. "
+    "Enter the property's own website, or paste the listing text and photos. "
     "The result is a concern level and the evidence behind it."
 )
 
@@ -244,20 +443,22 @@ with left:
             height=280,
             key="listing_text",
             placeholder="Name, address, price, host, and how they ask to be paid.",
-            help="Paste the description from the listing. StayGuard does not open Booking or Airbnb.",
+            help="Optional when you enter the property's own website. StayGuard does not open Booking or Airbnb.",
         )
         uploads = st.file_uploader(
-            "Photos",
-            type=["jpg", "jpeg", "png", "webp"],
+            "Photos or PDF",
+            type=["jpg", "jpeg", "png", "webp", "pdf"],
             accept_multiple_files=True,
-            help="JPEG, PNG, or WebP, up to 25 MiB each. At most 2 photos are checked.",
+            help="JPEG, PNG, WebP, or PDF, up to 25 MiB each. Text and up to 2 photos in a PDF are read. At most 2 photos are checked.",
         )
         st.text_input(
             "Property website",
             key="property_url",
-            placeholder="https://www.hotel.example",
-            help="The property's own website. Booking, Airbnb, Vrbo, Expedia, Agoda, and Tripadvisor links are not opened.",
+            placeholder="https://www.see-villa.eu/",
+            help="The property's own website can be read. Booking, Airbnb, and Tripadvisor links are not opened.",
         )
+        if _platform_notice(st.session_state.get("listing_text", ""), st.session_state.get("property_url", "")):
+            st.error(PLATFORM_NOTICE, icon=":material/link_off:", title="Link not checked")
         submitted = st.form_submit_button(
             "Check this listing",
             type="primary",
@@ -278,15 +479,32 @@ if submitted:
     for upload in uploads or []:
         try:
             saved = save_upload(upload.name, upload.getvalue())
-            image_paths.append(str(saved))
         except ValueError as exc:
             errors.append(f"{upload.name}: {exc}")
-    if errors or (not text.strip() and not image_paths and not image_urls):
+            continue
+        if saved.suffix.lower() == ".pdf":
+            extracted = extract_pdf_text(saved)
+            pdf_images = extract_pdf_images(saved)
+            for image_path in pdf_images:
+                image_paths.append(str(image_path))
+            if extracted:
+                text = f"{text}\n{extracted}".strip()
+            elif not pdf_images:
+                errors.append(f"{upload.name}: no readable text in this PDF")
+        else:
+            image_paths.append(str(saved))
+    platform_note = _platform_notice(text, website)
+    has_material = bool(text.strip() or image_paths or image_urls or (website and not blocked_note))
+    if errors or not has_material:
         with result_box:
             for message in errors:
                 st.error(message)
-            if not text.strip() and not image_paths and not image_urls:
-                st.error("Paste the listing text or add a photo first.")
+            if platform_note and not text.strip() and not image_paths and not image_urls:
+                st.error(platform_note, icon=":material/link_off:", title="Link not checked")
+            elif blocked_note and not text.strip() and not image_paths and not image_urls:
+                st.error(blocked_note)
+            elif not text.strip() and not image_paths and not image_urls:
+                st.error("Paste the listing text, add a photo or PDF, or enter the property's own website.")
             if st.session_state.last_result:
                 _render_result(st.session_state.last_result)
             else:
@@ -304,21 +522,30 @@ if submitted:
                 state = InvestigationState()
                 events = list(run_agent(listing, state))
             report = {}
+            assessment = {}
+            extraction = {}
+            page_facts = []
             pairs: list[list[str]] = []
             for event in events:
                 if event.type == "final":
                     report = event.payload.get("report") or {}
+                    assessment = event.payload.get("assessment") or {}
+                    extraction = event.payload.get("extraction") or {}
+                    page_facts = event.payload.get("page_facts") or []
                 elif event.type == "evidence":
                     pair = (event.payload or {}).get("image_pair")
                     if pair and pair[0] and Path(pair[0]).is_file():
                         pairs.append(pair)
             st.session_state.last_result = {
                 "report": report,
+                "assessment": assessment,
+                "extraction": extraction,
+                "page_facts": page_facts,
                 "events": events,
                 "pairs": pairs,
                 "signals": list(state.facts.observed_signals) if state.facts else [],
                 "image_count": len(set(listing.image_paths) | set(listing.image_urls)),
-                "blocked_note": blocked_note,
+                "blocked_note": platform_note or blocked_note,
             }
             _render_result(st.session_state.last_result)
 elif st.session_state.last_result:

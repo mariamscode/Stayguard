@@ -7,6 +7,7 @@ python-dotenv>=1.0
 httpx>=0.27
 requests>=2.31
 pillow>=10.0
+pypdf>=5.1
 imagehash>=4.3
 phonenumbers>=8.13
 pytest>=8.0

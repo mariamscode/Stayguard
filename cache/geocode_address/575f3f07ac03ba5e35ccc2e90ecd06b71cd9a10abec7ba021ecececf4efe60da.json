@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "data": {
+    "results": [],
+    "n": 0,
+    "query": "Inhalt springen Seestraße 68, Austria"
+  },
+  "error": null,
+  "source_urls": [
+    "https://nominatim.openstreetmap.org/search?q=Inhalt+springen+Seestra%C3%9Fe+68%2C+Austria&format=jsonv2&limit=3"
+  ],
+  "cached": false
+}

@@ -1,12 +1,14 @@
 from PIL import Image
 from PIL.TiffImagePlugin import IFDRational
 
-from stayguard.agent import _merge_facts
+from stayguard.agent import _merge_facts, run_agent
 from stayguard.intake import parse_listing_text
-from stayguard.listing_links import classify_url, payment_urls, platform_urls
-from stayguard.schemas import ListingFacts
+from stayguard.listing_links import classify_url, payment_urls, platform_urls, subpage_urls
+from stayguard.schemas import ListingFacts, ListingInput, ToolResult
+from stayguard.security import wrap_untrusted
 from stayguard.signals import detect_signals
 from stayguard.state import InvestigationState
+from stayguard.tools import REGISTRY
 from stayguard.tools.photo_location import read_photo_location
 from stayguard.tools.read_screenshot import read_screenshot
 
@@ -67,3 +69,75 @@ def test_screenshot_sidecar_fills_empty_facts(tmp_path):
     merged = _merge_facts(ListingFacts(), parse_listing_text(result["data"]["text"]))
     assert merged.name == "Hofzimmer"
     assert merged.city == "Wien"
+
+
+def test_property_page_alone_becomes_the_listing(monkeypatch):
+    def fake_fetch(state, url, max_chars=6000):
+        state.add_seen(["https://www.see-villa.eu/"])
+        text = "Name: See Villa\nRooms for the night. Check-in from 15:00.\nPay here https://paypal.me/host"
+        return ToolResult(
+            ok=True,
+            data={"markdown_excerpt": wrap_untrusted(text), "final_url": "https://www.see-villa.eu/"},
+            source_urls=["https://www.see-villa.eu/"],
+        ).model_dump()
+
+    monkeypatch.setitem(REGISTRY, "fetch_page", fake_fetch)
+    state = InvestigationState()
+    events = list(run_agent(ListingInput(text="", optional_url="https://www.see-villa.eu/"), state))
+    report = next(event.payload["report"] for event in events if event.type == "final")
+    assert state.facts is not None and state.facts.name == "See Villa"
+    assert "off_platform_payment_link" in state.facts.observed_signals
+    assert not any(row.kind == "official_site_match" and row.status == "VERIFIED" for row in state.ledger)
+    assert report["risk_level"] == "ELEVATED"
+
+
+def test_subpage_urls_stay_on_the_same_site():
+    chosen = subpage_urls(
+        [
+            "https://www.see-villa.eu/impressum",
+            "https://www.see-villa.eu/kontakt",
+            "https://www.see-villa.eu/zimmer",
+            "https://www.booking.com/hotel/at/x",
+            "https://evil.example/kontakt",
+            "https://www.see-villa.eu/photo.jpg",
+            "https://www.see-villa.eu/",
+        ],
+        "https://www.see-villa.eu/",
+    )
+    assert chosen == [
+        "https://www.see-villa.eu/impressum",
+        "https://www.see-villa.eu/kontakt",
+    ]
+
+
+def test_same_site_page_is_read_with_the_listing(monkeypatch):
+    def fake_fetch(state, url, max_chars=6000):
+        state.add_seen([url])
+        if "impressum" in url:
+            text = "Address: Seestrasse 4\nCity: Wien\nCountry: Austria"
+            return ToolResult(
+                ok=True,
+                data={"markdown_excerpt": wrap_untrusted(text), "links": []},
+                source_urls=[url],
+            ).model_dump()
+        return ToolResult(
+            ok=True,
+            data={
+                "markdown_excerpt": wrap_untrusted("Name: See Villa\nPay here https://paypal.me/host"),
+                "links": [
+                    "https://www.see-villa.eu/impressum",
+                    "https://www.booking.com/hotel/at/x",
+                ],
+            },
+            source_urls=["https://www.see-villa.eu/"],
+        ).model_dump()
+
+    monkeypatch.setitem(REGISTRY, "fetch_page", fake_fetch)
+    state = InvestigationState()
+    events = list(run_agent(ListingInput(text="", optional_url="https://www.see-villa.eu/"), state))
+    assert state.facts is not None
+    assert state.facts.name == "See Villa"
+    assert state.facts.address == "Seestrasse 4"
+    assert state.facts.city == "Wien"
+    assert not any("booking.com" in url for url in state.seen_urls)
+    assert any("Also read 1 page" in event.text for event in events)

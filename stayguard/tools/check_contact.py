@@ -164,7 +164,7 @@ def check_contact(
         if emails and site_host:
             domain = emails[0].split("@", 1)[1].lower()
             website_seen = bool(website and normalize_url(str(website)) in state.seen_urls)
-            if _domains_match(domain, site_host) and website_seen:
+            if _domains_match(domain, site_host) and website_seen and not state.extra.get("page_is_listing"):
                 findings.append(
                     {
                         "code": "email_domain_match",

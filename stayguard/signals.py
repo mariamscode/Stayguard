@@ -13,11 +13,18 @@ _IRREVERSIBLE = re.compile(
     re.IGNORECASE,
 )
 _UPFRONT = re.compile(
-    r"100\s*%|100 percent|full payment|pay in full|gesamte summe|sofortzahlung",
+    r"full payment|pay in full|gesamte summe|sofortzahlung|"
+    r"100\s*%\s*(?:up[\s-]*front|in advance|im voraus|sofort)|"
+    r"100 percent\s*(?:up[\s-]*front|in advance|im voraus|sofort)",
     re.IGNORECASE,
 )
-_DISCOUNT_OR_RUSH = re.compile(
-    r"discount|rabatt|today only|heute noch|within \d+\s*hours?|innerhalb von \d+\s*stunden",
+_RUSH = re.compile(
+    r"today only|heute noch|within \d+\s*hours?|innerhalb von \d+\s*stunden",
+    re.IGNORECASE,
+)
+_DISCOUNT_WORD = re.compile(r"discount|rabatt", re.IGNORECASE)
+_STAY_DISCOUNT = re.compile(
+    r"week|woche|month|monat|long[\s-]*stay|länger|laenger|aufenthalt|early bird|frühbuch|fruehbuch",
     re.IGNORECASE,
 )
 _IDENTITY = re.compile(
@@ -52,6 +59,18 @@ class ObservedSignal:
     kind: str
     strength: str
     claim: str
+
+
+def _pressure_discount(text: str) -> bool:
+    """A deadline, or a discount that is not a normal length-of-stay reduction."""
+    if _RUSH.search(text or ""):
+        return True
+    for match in _DISCOUNT_WORD.finditer(text or ""):
+        window = text[max(0, match.start() - 48) : match.end() + 48]
+        if _STAY_DISCOUNT.search(window):
+            continue
+        return True
+    return False
 
 
 def detect_signals(text: str) -> list[ObservedSignal]:
@@ -97,7 +116,7 @@ def detect_signals(text: str) -> list[ObservedSignal]:
                 ),
             )
         )
-    if _UPFRONT.search(blob) and _DISCOUNT_OR_RUSH.search(blob):
+    if _UPFRONT.search(blob) and _pressure_discount(blob):
         add(
             ObservedSignal(
                 signal_id="full_upfront_payment_with_urgency_discount",
