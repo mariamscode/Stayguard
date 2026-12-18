@@ -38,6 +38,9 @@ C – UI, data, demo
 
 Feature freeze: 16:30
 
+## Built with Grok Build
+- See [BUILD_LOG.md](BUILD_LOG.md)
+
 ## Docs
 - Research pack: [docs/research/](docs/research/)
 - Team plan: [docs/PLAN.md](docs/PLAN.md)
