@@ -1,0 +1,11 @@
+SYNTHETIC TEST CASE
+Name: Seeblick Residenz Alte Donau
+Address: Seeblickgasse 99, 1220 Wien
+City: Wien
+Country: Austria
+Price: 60 EUR per night
+Host: Alex Berger
+Contact: +43 664 1234567
+Claim: Lake-view apartment with a private rooftop.
+
+The photos show the building the host says is theirs. The street name is not a published Vienna street.

@@ -1,0 +1,10 @@
+SYNTHETIC TEST CASE
+Name: Sonnenhof Apartment
+City: Wien
+Country: Austria
+Price: 30 EUR per night
+Host: Sam Berger
+Contact: WhatsApp only +44 20 7946 0958
+Payment: Send the full amount by Western Union, Bitcoin, or a gift card. 100% upfront today only for a discount. Wire transfer within 2 hours. Passport copy required before booking.
+
+Only via WhatsApp. No viewing.

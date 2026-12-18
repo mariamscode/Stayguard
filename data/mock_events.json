@@ -1,1 +1,15 @@
-[]
+[
+  {"type": "status", "step": 0, "text": "Replay mode: tool results were loaded from cache and are marked cached.", "payload": {}},
+  {"type": "plan", "step": 1, "text": "Check the address, then the submitted photo.", "payload": {}},
+  {"type": "tool_call", "step": 1, "text": "geocode_address", "payload": {"tool": "geocode_address", "args": {"address": "Philharmonikerstraße 4, 1010 Wien, Austria"}}},
+  {"type": "tool_result", "step": 1, "text": "geocode_address cached: 1 result(s)", "payload": {"tool": "geocode_address", "result": {"ok": true, "cached": true, "data": {"n": 1}, "source_urls": ["https://nominatim.openstreetmap.org/search"], "error": null}}},
+  {"type": "evidence", "step": 1, "text": "OpenStreetMap Nominatim resolves this address.", "payload": {"evidence": {"id": "ev_1", "kind": "address_check", "status": "VERIFIED", "claim": "OpenStreetMap Nominatim resolves this address.", "source_urls": ["https://nominatim.openstreetmap.org/search"], "strength": "strong"}}},
+  {"type": "tool_call", "step": 2, "text": "reverse_image_search", "payload": {"tool": "reverse_image_search", "args": {"image_id": "img_1"}}},
+  {"type": "tool_result", "step": 2, "text": "reverse_image_search cached: 1 match(es)", "payload": {"tool": "reverse_image_search", "result": {"ok": true, "cached": true, "data": {"matches": [{"page_title": "Other building"}]}, "source_urls": ["https://commons.wikimedia.org/wiki/File:Hundertwasserhaus_Wien.jpg"], "error": null}}},
+  {"type": "evidence", "step": 2, "text": "This photo also appears on a page for a different property.", "payload": {"evidence": {"id": "ev_2", "kind": "image_reuse", "status": "RISK_INDICATOR", "claim": "This photo also appears on a page for a different property.", "strength": "strong", "match_context": "DIFFERENT_PROPERTY"}, "image_pair": ["data/testcases/02_fabricated/images/img_1.jpg", "https://commons.wikimedia.org/wiki/File:Hundertwasserhaus_Wien.jpg"]}},
+  {"type": "tool_call", "step": 3, "text": "check_contact", "payload": {"tool": "check_contact", "args": {}}},
+  {"type": "tool_result", "step": 3, "text": "check_contact cached: 1 finding(s), no call placed", "payload": {"tool": "check_contact", "result": {"ok": true, "cached": true, "data": {"called": false, "findings": []}, "source_urls": [], "error": null}}},
+  {"type": "nudge", "step": 4, "text": "Not yet attempted: name cross-check. Recording those as missing.", "payload": {}},
+  {"type": "evidence", "step": 4, "text": "The name cross-check was not completed.", "payload": {"evidence": {"id": "ev_3", "kind": "name_cross_check", "status": "MISSING", "claim": "The name cross-check was not completed.", "strength": "weak"}}},
+  {"type": "final", "step": 4, "text": "The deterministic assessment is ELEVATED. Indicators, not proof. Verify with the platform or the property directly.", "payload": {"report": {"risk_level": "ELEVATED", "summary": "Indicators, not proof. Verify with the platform or the property directly."}}}
+]

@@ -1,0 +1,10 @@
+SYNTHETIC TEST CASE
+Name: Loft an der Steinlache
+Address: Steinlachweg 404, 1010 Wien
+City: Wien
+Country: Austria
+Price: 70 EUR per night
+Host: Mina Hofer
+Claim: The host says this photo is their own building.
+
+Variants of the same photo cover a crop, a mirror, JPEG recompression, and a brightness shift.

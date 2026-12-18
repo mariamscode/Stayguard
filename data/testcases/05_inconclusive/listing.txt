@@ -1,0 +1,4 @@
+SYNTHETIC TEST CASE
+Name: Room
+
+A small private room. More details later.

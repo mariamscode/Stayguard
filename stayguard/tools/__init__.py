@@ -1,11 +1,15 @@
-"""Tool registry: xAI tool list + dispatch dict. Owner: B.
+"""Tool registry: xAI tool list + dispatch dict.
 
 Every tool returns ToolResult.model_dump() and must not raise to the caller.
+`check_contact` is local only: it never places a phone call.
 """
 from __future__ import annotations
 
-from typing import Callable
+import inspect
 
+from ..schemas import ToolResult
+from ..state import InvestigationState
+from .check_contact import check_contact
 from .compare_images import compare_images
 from .evidence import record_evidence
 from .fetch_page import fetch_page
@@ -24,7 +28,7 @@ TOOLS: list[dict] = [
     },
     {
         "name": "compare_images",
-        "description": "Compare a listing image with a candidate image URL.",
+        "description": "Compare a listing image with a candidate image URL using a perceptual hash and its mirror.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -45,7 +49,7 @@ TOOLS: list[dict] = [
     },
     {
         "name": "fetch_page",
-        "description": "Read a permitted web page as text.",
+        "description": "Read a permitted public web page as text. Refuses booking platforms and private hosts.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -53,6 +57,22 @@ TOOLS: list[dict] = [
                 "max_chars": {"type": "integer"},
             },
             "required": ["url"],
+        },
+    },
+    {
+        "name": "check_contact",
+        "description": (
+            "Check a listing phone number and email locally for country consistency, "
+            "premium numbers, and whether the email domain matches the property website. "
+            "Does not place a call."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "phone": {"type": "string"},
+                "email": {"type": "string"},
+            },
+            "required": [],
         },
     },
     {
@@ -68,16 +88,31 @@ TOOLS: list[dict] = [
                 "strength": {"type": "string"},
                 "match_context": {"type": "string"},
                 "image_id": {"type": "string"},
+                "missing_reason": {"type": "string"},
             },
             "required": ["kind", "status", "claim", "source_urls", "strength"],
         },
     },
 ]
 
-REGISTRY: dict[str, Callable[..., dict]] = {
+REGISTRY: dict[str, callable] = {
     "reverse_image_search": reverse_image_search,
     "compare_images": compare_images,
     "geocode_address": geocode_address,
     "fetch_page": fetch_page,
+    "check_contact": check_contact,
     "record_evidence": record_evidence,
 }
+
+
+def call_tool(state: InvestigationState, name: str, args: dict | None = None) -> dict:
+    """Dispatch one client-side tool. Unknown tools and crashes become ok=False."""
+    fn = REGISTRY.get(name)
+    if fn is None:
+        return ToolResult(ok=False, error=f"unknown tool: {name}").model_dump()
+    try:
+        allowed = set(inspect.signature(fn).parameters) - {"state"}
+        kwargs = {key: value for key, value in (args or {}).items() if key in allowed}
+        return fn(state, **kwargs)
+    except Exception as exc:  # noqa: BLE001
+        return ToolResult(ok=False, error=f"{type(exc).__name__}: {exc}").model_dump()

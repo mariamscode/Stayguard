@@ -1,0 +1,10 @@
+SYNTHETIC TEST CASE
+Name: Apartment Kagranblick
+Address: Kagraner Platz 1, 1220 Wien
+City: Wien
+Country: Austria
+Price: 95 EUR per night
+Host: Lea Gruber
+Claim: 5 min zum Stephansdom, city centre.
+
+The flat is advertised as a short walk from Stephansdom.

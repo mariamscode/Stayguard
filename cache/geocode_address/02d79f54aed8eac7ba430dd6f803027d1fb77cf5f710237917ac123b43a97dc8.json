@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "data": {
+    "results": [
+      {
+        "display_name": "Kagraner Platz 1, 1220 Wien, Österreich",
+        "lat": 48.2456,
+        "lon": 16.4488,
+        "osm_type": "node",
+        "category": "place",
+        "type": "yes"
+      }
+    ],
+    "n": 1,
+    "query": "Kagraner Platz 1, 1220 Wien, Austria"
+  },
+  "error": null,
+  "source_urls": [
+    "https://nominatim.openstreetmap.org/search?q=Kagraner+Platz+1%2C+1220+Wien%2C+Austria&format=jsonv2&limit=3"
+  ],
+  "cached": true
+}

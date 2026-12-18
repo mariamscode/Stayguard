@@ -14,6 +14,7 @@ streamlit run app.py
 
 ## What it does
 - Accepts listing text + screenshots
+- Checks a phone number and email locally (country, premium rates, email domain) and does not place a call
 - Runs an agent loop that chooses tools (reverse image, geocode, page fetch, web/x search)
 - Builds a provenance-checked evidence ledger
 - Computes a deterministic risk level in Python

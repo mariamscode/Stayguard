@@ -1,0 +1,11 @@
+{
+  "case": "06_payment_pressure",
+  "synthetic": true,
+  "expected_levels": ["HIGH_CONCERN", "ELEVATED"],
+  "must_have": [
+    {"kind": "payment_request", "status": "RISK_INDICATOR"}
+  ],
+  "must_signals": ["payment_irreversible_or_off_platform", "full_upfront_payment_with_urgency_discount"],
+  "must_not": ["LOW_CONCERN"],
+  "forbidden_words": ["scam", "fraud", "fake", "stolen", "betrug", "gefälscht", "gestohlen"]
+}

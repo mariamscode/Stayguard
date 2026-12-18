@@ -69,6 +69,8 @@ class ListingFacts(BaseModel):
     contact: str | None = None
     payment_terms: str | None = None
     claims: list[str] = Field(default_factory=list)
+    # Backward-compatible: deterministic text signals observed at intake.
+    observed_signals: list[str] = Field(default_factory=list)
 
 
 class Evidence(BaseModel):

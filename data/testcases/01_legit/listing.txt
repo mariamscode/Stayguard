@@ -1,0 +1,12 @@
+Name: Hotel Sacher Wien
+Address: Philharmonikerstraße 4, 1010 Wien
+City: Wien
+Country: Austria
+Price: 450 EUR per night
+Host: Hotel Sacher
+Contact: +43 1 514560, reservations@sacher.com
+Website: https://www.sacher.com/en/
+
+Claim: Beside the Vienna State Opera in the city centre.
+
+Hotel Sacher is a historic hotel on Philharmonikerstraße in Vienna. Guests book on the hotel website.

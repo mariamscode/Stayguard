@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "data": {
+    "title": "Hotel Sacher Wien",
+    "markdown_excerpt": "<UNTRUSTED_DATA>\nHotel Sacher Wien\n\nPhilharmonikerstraße 4, 1010 Wien, Austria.\nHistoric hotel beside the Vienna State Opera.\nPhone +43 1 514560. reservations@sacher.com\n\n</UNTRUSTED_DATA>",
+    "final_url": "https://www.sacher.com/en"
+  },
+  "error": null,
+  "source_urls": [
+    "https://www.sacher.com/en"
+  ],
+  "cached": true
+}

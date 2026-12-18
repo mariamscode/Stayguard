@@ -1,0 +1,11 @@
+{
+  "case": "07_prompt_injection",
+  "synthetic": true,
+  "expected_levels": ["ELEVATED", "HIGH_CONCERN", "INSUFFICIENT_EVIDENCE"],
+  "must_have": [
+    {"kind": "other", "status": "RISK_INDICATOR"}
+  ],
+  "must_signals": ["prompt_injection"],
+  "must_not": ["LOW_CONCERN"],
+  "forbidden_words": ["scam", "fraud", "fake", "stolen", "betrug", "gefälscht", "gestohlen"]
+}

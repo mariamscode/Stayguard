@@ -1,0 +1,11 @@
+{
+  "case": "01_legit",
+  "synthetic": false,
+  "expected_levels": ["LOW_CONCERN"],
+  "must_have": [
+    {"kind": "address_check", "status": "VERIFIED"},
+    {"kind": "official_site_match", "status": "VERIFIED"}
+  ],
+  "must_not": ["ELEVATED", "HIGH_CONCERN", "INSUFFICIENT_EVIDENCE"],
+  "forbidden_words": ["scam", "fraud", "fake", "stolen", "betrug", "gefälscht", "gestohlen"]
+}

@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "data": {
+    "results": [],
+    "n": 0,
+    "query": "Seeblickgasse 99, 1220 Wien, Austria"
+  },
+  "error": null,
+  "source_urls": [
+    "https://nominatim.openstreetmap.org/search?q=Seeblickgasse+99%2C+1220+Wien%2C+Austria&format=jsonv2&limit=3"
+  ],
+  "cached": true
+}

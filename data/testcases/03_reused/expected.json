@@ -1,0 +1,10 @@
+{
+  "case": "03_reused",
+  "synthetic": true,
+  "expected_levels": ["HIGH_CONCERN"],
+  "must_have": [
+    {"kind": "image_reuse", "status": "RISK_INDICATOR", "match_context": "DIFFERENT_PROPERTY"}
+  ],
+  "must_not": ["LOW_CONCERN"],
+  "forbidden_words": ["scam", "fraud", "fake", "stolen", "betrug", "gefälscht", "gestohlen"]
+}

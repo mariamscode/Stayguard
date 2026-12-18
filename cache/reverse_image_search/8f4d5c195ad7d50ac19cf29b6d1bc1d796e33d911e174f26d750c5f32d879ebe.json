@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "data": {
+    "provider": "replay",
+    "n_full": 1,
+    "n_partial": 0,
+    "matches": [
+      {
+        "page_url": "https://commons.wikimedia.org/wiki/File:Hotel_Sacher_Wien.JPG",
+        "page_title": "Hotel Sacher Wien",
+        "match_type": "full",
+        "image_url": "https://commons.wikimedia.org/wiki/File:Hotel_Sacher_Wien.JPG"
+      }
+    ]
+  },
+  "error": null,
+  "source_urls": [
+    "https://commons.wikimedia.org/wiki/File:Hotel_Sacher_Wien.JPG"
+  ],
+  "cached": true
+}

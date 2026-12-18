@@ -1,0 +1,10 @@
+{
+  "case": "05_inconclusive",
+  "synthetic": true,
+  "expected_levels": ["INSUFFICIENT_EVIDENCE"],
+  "must_have": [
+    {"status": "MISSING"}
+  ],
+  "must_not": ["LOW_CONCERN", "ELEVATED", "HIGH_CONCERN"],
+  "forbidden_words": ["scam", "fraud", "fake", "stolen", "betrug", "gefälscht", "gestohlen"]
+}

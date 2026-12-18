@@ -1,0 +1,11 @@
+{
+  "case": "04_contradiction",
+  "synthetic": true,
+  "expected_levels": ["ELEVATED"],
+  "must_have": [
+    {"kind": "contradiction", "status": "RISK_INDICATOR"},
+    {"kind": "address_check", "status": "VERIFIED"}
+  ],
+  "must_not": ["HIGH_CONCERN", "LOW_CONCERN"],
+  "forbidden_words": ["scam", "fraud", "fake", "stolen", "betrug", "gefälscht", "gestohlen"]
+}
