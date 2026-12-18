@@ -1,12 +1,10 @@
-# app.py – Streamlit entry (skeleton)
+# app.py – Streamlit entry (skeleton until step 6)
 import streamlit as st
+
+from stayguard.schemas import DISCLAIMER
 
 st.set_page_config(page_title="StayGuard", layout="wide")
 st.title("StayGuard")
-st.caption("Evidence-based due diligence for accommodation offers. Indicators, not proof.")
+st.caption(DISCLAIMER)
 
-st.info("Skeleton ready. Wire the agent generator here after CP1.")
-
-# Placeholder for later:
-# for event in run_investigation(...):
-#     render(event)
+st.info("Contract frozen. Agent, tools and live UI come in the next steps.")
