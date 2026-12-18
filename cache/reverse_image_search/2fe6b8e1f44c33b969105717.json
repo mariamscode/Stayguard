@@ -1,0 +1,86 @@
+{
+  "ok": true,
+  "data": {
+    "provider": "apify-google-lens",
+    "n_full": 8,
+    "n_partial": 0,
+    "matches": [
+      {
+        "page_url": "https://www.reddit.com/r/BeAmazed/comments/1uw6zri/hundertwasserhaus_in_vienna_the_austrian/",
+        "page_title": "Hundertwasserhaus in Vienna. The Austrian equivalent of Gaudi's ...",
+        "match_type": "full",
+        "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7lMCGikFPaPv2ljx5jvS7LZygiCl_z45oLrFpDzY9iPGLnEBlKlcSCCWF&s",
+        "publisher": "Reddit"
+      },
+      {
+        "page_url": "https://de.wikipedia.org/wiki/Fensterrecht",
+        "page_title": "Fensterrecht - Wikipedia",
+        "match_type": "full",
+        "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Wien_-_Hundertwasserhaus_%2804%29.JPG/500px-Wien_-_Hundertwasserhaus_%2804%29.JPG?utm_source=de.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+        "publisher": "Wikipedia"
+      },
+      {
+        "page_url": "https://www.google.com/goto?url=CAESbAHEIkXXpDNRHlIBgY-q0d9QLJ8MeGP5pqj9JIm__mqW2YkpRJkfM4n5ZlMRMNTdXEEFyvMDF1QjITEujcPEOdgf_NWy5nZ51qg8Mjcfwvbci6VOIpG_bp5fPP6XHLEaBR3GIJpQ_e5GHTVjxg&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+        "page_title": "Folge 03: Hundertwasser und der Donaukanal - Entlang des Kanals",
+        "match_type": "full",
+        "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTNxZ8ydVA5i-VCudUzs_iEDUawWXPhlq9Z7t0pemtzdjxOYjWfG4XIWaaG&s",
+        "publisher": "Entlang des Kanals"
+      },
+      {
+        "page_url": "https://www.google.com/goto?url=CAESgwEBxCJF1z5m6MAsPob6-OOzeUdsJFIY-GD6ujJl0eBvibSdn4TXDS6iBEyHoYHyPrubaO_gD8kWfMaImKwnjk7H4upMTxNOjYo5SdgwgcevRhB_N634EPsNdiJ_VEI84dzmMYe2raVzA1khM4fPo2zf4pfD3w4Dcy9s-XpCyBa8eznXLA&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+        "page_title": "Hundertwasserhaus und Hundertwasser in Wien: der Maler, der ...",
+        "match_type": "full",
+        "image_url": "",
+        "publisher": "Immuseum"
+      },
+      {
+        "page_url": "https://www.google.com/goto?url=CAESggEBxCJF11sz8vSZxhBUNPP706eg__WNR78Am44eK6apYZLzCwzPAMiPcujmDervWFCWURsiYReU3jwCV4JyVqEg9yPfun7duf6jfa0B_rhHAdJJnyz8_eALqZxmQPTgEwfEzI92PyYzezICa9TcmVFxsGzVdSb1dHnLqS9yCtHMvxi0&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+        "page_title": "Datei:Wien - Hundertwasserhaus (02).JPG - Wikivoyage",
+        "match_type": "full",
+        "image_url": "",
+        "publisher": "Wikivoyage"
+      },
+      {
+        "page_url": "https://www.google.com/goto?url=CAESgAEBxCJF1xZX1KRw7ExTTfuiWE6jxS0gIemoTk26u67ogEqp6lQ76UVgwlqiQ_ezs2zh4f6QatpL-fE_kT_i2LivEYZUXqdKlUKqBcn344IYSBksCjgjY89rj2SBSLM_T4KEW41EMLufi6io4fo6Vd5L24msMwyVmh28_d57sMBtWA&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+        "page_title": "File:Wien - Hundertwasserhaus (02).JPG - Wikipedia",
+        "match_type": "full",
+        "image_url": "",
+        "publisher": "Wikipedia"
+      },
+      {
+        "page_url": "https://www.google.com/goto?url=CAEShQEBxCJF1w3hmYqdlZVIK_5HOyMBFhOWLplyDNdpLZQQbJiQskfFThQyq0VDdWofphATwWeH0OoCitYmnovpWq-d8pXtPbu4GTtoaqBssNmb3t4_Lgg2l9bSOPrrY_Ghezxd8GukUydxbUbeVXBbHnlE2D5mnKUE9VRxMhJbMSJIVMsTwfvz&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+        "page_title": "File:Wien - Hundertwasserhaus (04).JPG - Wikimedia Commons",
+        "match_type": "full",
+        "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzQ_LCxyNAH9iYdcgPbpkz1RZ_tyBTqJAB7g24uThnTCgT9Vuo37jBo9EJ&s",
+        "publisher": "Wikimedia Commons"
+      },
+      {
+        "page_url": "https://www.google.com/goto?url=CAEScQHEIkXXzsIISI7RPSoN6v2lFU3XL6Ez5imDqs-auiHFfZ85l8M8cTqArmq_2_w3iVXdwjxJhhAEYYE6vjhbg1-WeqYpnkG0E2Td9KzYO30BPfrWQRlGPHfpay4SUKRsPBcmDGDs4TmUvvBKEpC6mLPN&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+        "page_title": "Fensterrecht | AustriaWiki im Austria-Forum",
+        "match_type": "full",
+        "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTtPF2KVb2Nl5hLkawElID-Z5ygdE80cv-bnRmfLVy2HFQCM7wqoZXv-t6O&s",
+        "publisher": "Austria-Forum"
+      }
+    ],
+    "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Wien_-_Hundertwasserhaus_(02).JPG/1280px-Wien_-_Hundertwasserhaus_(02).JPG"
+  },
+  "error": null,
+  "source_urls": [
+    "https://upload.wikimedia.org/wikipedia/commons/3/37/Wien_-_Hundertwasserhaus_%2802%29.JPG",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Wien_-_Hundertwasserhaus_(02).JPG/1280px-Wien_-_Hundertwasserhaus_(02).JPG",
+    "https://www.reddit.com/r/BeAmazed/comments/1uw6zri/hundertwasserhaus_in_vienna_the_austrian/",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7lMCGikFPaPv2ljx5jvS7LZygiCl_z45oLrFpDzY9iPGLnEBlKlcSCCWF&s",
+    "https://de.wikipedia.org/wiki/Fensterrecht",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Wien_-_Hundertwasserhaus_%2804%29.JPG/500px-Wien_-_Hundertwasserhaus_%2804%29.JPG?utm_source=de.wikipedia.org&utm_campaign=parser&utm_content=thumbnail",
+    "https://www.google.com/goto?url=CAESbAHEIkXXpDNRHlIBgY-q0d9QLJ8MeGP5pqj9JIm__mqW2YkpRJkfM4n5ZlMRMNTdXEEFyvMDF1QjITEujcPEOdgf_NWy5nZ51qg8Mjcfwvbci6VOIpG_bp5fPP6XHLEaBR3GIJpQ_e5GHTVjxg&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTNxZ8ydVA5i-VCudUzs_iEDUawWXPhlq9Z7t0pemtzdjxOYjWfG4XIWaaG&s",
+    "https://www.google.com/goto?url=CAESgwEBxCJF1z5m6MAsPob6-OOzeUdsJFIY-GD6ujJl0eBvibSdn4TXDS6iBEyHoYHyPrubaO_gD8kWfMaImKwnjk7H4upMTxNOjYo5SdgwgcevRhB_N634EPsNdiJ_VEI84dzmMYe2raVzA1khM4fPo2zf4pfD3w4Dcy9s-XpCyBa8eznXLA&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+    "https://www.google.com/goto?url=CAESggEBxCJF11sz8vSZxhBUNPP706eg__WNR78Am44eK6apYZLzCwzPAMiPcujmDervWFCWURsiYReU3jwCV4JyVqEg9yPfun7duf6jfa0B_rhHAdJJnyz8_eALqZxmQPTgEwfEzI92PyYzezICa9TcmVFxsGzVdSb1dHnLqS9yCtHMvxi0&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+    "https://www.google.com/goto?url=CAESgAEBxCJF1xZX1KRw7ExTTfuiWE6jxS0gIemoTk26u67ogEqp6lQ76UVgwlqiQ_ezs2zh4f6QatpL-fE_kT_i2LivEYZUXqdKlUKqBcn344IYSBksCjgjY89rj2SBSLM_T4KEW41EMLufi6io4fo6Vd5L24msMwyVmh28_d57sMBtWA&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+    "https://www.google.com/goto?url=CAEShQEBxCJF1w3hmYqdlZVIK_5HOyMBFhOWLplyDNdpLZQQbJiQskfFThQyq0VDdWofphATwWeH0OoCitYmnovpWq-d8pXtPbu4GTtoaqBssNmb3t4_Lgg2l9bSOPrrY_Ghezxd8GukUydxbUbeVXBbHnlE2D5mnKUE9VRxMhJbMSJIVMsTwfvz&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzQ_LCxyNAH9iYdcgPbpkz1RZ_tyBTqJAB7g24uThnTCgT9Vuo37jBo9EJ&s",
+    "https://www.google.com/goto?url=CAEScQHEIkXXzsIISI7RPSoN6v2lFU3XL6Ez5imDqs-auiHFfZ85l8M8cTqArmq_2_w3iVXdwjxJhhAEYYE6vjhbg1-WeqYpnkG0E2Td9KzYO30BPfrWQRlGPHfpay4SUKRsPBcmDGDs4TmUvvBKEpC6mLPN&gsessionid=2wBrK4-h1fC9iWwxfl8IFVMPsFXh9MrmRjAVneISw3VGyMW6cogxig",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTtPF2KVb2Nl5hLkawElID-Z5ygdE80cv-bnRmfLVy2HFQCM7wqoZXv-t6O&s"
+  ],
+  "cached": false
+}

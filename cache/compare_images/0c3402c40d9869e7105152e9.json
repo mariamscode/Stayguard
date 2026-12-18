@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "data": {
+    "phash_distance": 34,
+    "verdict": "different",
+    "side_by_side_path": "/Users/mariamradwan/Stayguard/Stayguard-1/runs/comparisons/img_1_4553583.jpg"
+  },
+  "error": null,
+  "source_urls": [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7lMCGikFPaPv2ljx5jvS7LZygiCl_z45oLrFpDzY9iPGLnEBlKlcSCCWF&s"
+  ],
+  "cached": false
+}

@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "data": {
+    "query": "Philharmoniker Str. 4, 1010 Vienna, Austria",
+    "n": 2,
+    "results": [
+      {
+        "display_name": "4, Philharmonikerstraße, Kärntner Viertel, Katastralgemeinde Innere Stadt, Innere Stadt, Wien, 1010, Österreich",
+        "lat": "48.2038758",
+        "lon": "16.3697886",
+        "osm_type": "node",
+        "category": "place",
+        "type": "house",
+        "osm_url": "https://www.openstreetmap.org/node/567053627"
+      },
+      {
+        "display_name": "Café Sacher Wien, 4, Philharmonikerstraße, Kärntner Viertel, Katastralgemeinde Innere Stadt, Innere Stadt, Wien, 1010, Österreich",
+        "lat": "48.2039390",
+        "lon": "16.3696603",
+        "osm_type": "node",
+        "category": "amenity",
+        "type": "cafe",
+        "osm_url": "https://www.openstreetmap.org/node/4163604659"
+      }
+    ]
+  },
+  "error": null,
+  "source_urls": [
+    "https://www.openstreetmap.org/node/567053627",
+    "https://www.openstreetmap.org/node/4163604659",
+    "https://nominatim.openstreetmap.org/search?q=Philharmoniker+Str.+4%2C+1010+Vienna%2C+Austria&format=json&limit=3&addressdetails=0"
+  ],
+  "cached": false
+}

@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "data": {
+    "query": "StayGuard Synthetic Street QX19 19, 1010 Vienna, Austria",
+    "n": 0,
+    "results": []
+  },
+  "error": null,
+  "source_urls": [
+    "https://nominatim.openstreetmap.org/search?q=StayGuard+Synthetic+Street+QX19+19%2C+1010+Vienna%2C+Austria&format=json&limit=3&addressdetails=0"
+  ],
+  "cached": false
+}
