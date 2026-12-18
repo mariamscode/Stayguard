@@ -130,7 +130,7 @@ if run:
                     if pair:
                         cols = st.columns(2)
                         cols[0].image(pair[0], caption="Listing image")
-                        cols[1].write(pair[1])
+                        cols[1].image(pair[1], caption="Matched image")
             if event.type == "final":
                 st.session_state.report = event.payload.get("report")
     except Exception as exc:
@@ -146,8 +146,21 @@ with center:
 
 with right:
     st.subheader("Evidence")
-    if not any(ev.get("type") == "evidence" for ev in st.session_state.events):
+    evidence_events = [ev for ev in st.session_state.events if ev.get("type") == "evidence"]
+    if not evidence_events:
         st.caption("Evidence cards appear here.")
+    elif not run:
+        for event in evidence_events:
+            evidence = (event.get("payload") or {}).get("evidence") or {}
+            st.markdown(f"**{STATUS_LABEL.get(evidence.get('status'), evidence.get('status'))}** · {evidence.get('kind')}")
+            st.write(evidence.get("claim"))
+            for url in evidence.get("source_urls") or []:
+                st.markdown(f"- [{url}]({url})")
+            pair = (event.get("payload") or {}).get("image_pair")
+            if pair:
+                cols = st.columns(2)
+                cols[0].image(pair[0], caption="Listing image")
+                cols[1].image(pair[1], caption="Matched image")
 
 report = st.session_state.report
 if report:

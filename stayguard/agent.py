@@ -128,6 +128,103 @@ def _missing_checks(state: InvestigationState, inp: ListingInput) -> list[str]:
     return missing
 
 
+def _image_pair(state: InvestigationState, evidence: dict | None) -> list[str] | None:
+    """Return listing image and matched image for the side-by-side card."""
+    if not evidence:
+        return None
+    image_id = evidence.get("image_id") or next(iter(state.images or state.image_urls), None)
+    if not image_id:
+        return None
+    left = state.images.get(image_id) or state.image_urls.get(image_id)
+    right = None
+    for entry in reversed(state.tool_log):
+        if entry.get("tool") != "compare_images":
+            continue
+        data = (entry.get("result") or {}).get("data") or {}
+        right = data.get("side_by_side_path") or (entry.get("args") or {}).get("candidate_image_url")
+        if right:
+            break
+    if not right:
+        for url in evidence.get("source_urls") or []:
+            if str(url).lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                right = url
+                break
+    if left and right:
+        return [left, right]
+    return None
+
+
+def _tool_names(state: InvestigationState) -> set[str]:
+    return {entry.get("tool") for entry in state.tool_log}
+
+
+def _best_image_match(state: InvestigationState) -> tuple[str, str, str] | None:
+    """Pick a reverse-image hit that has a real page and a comparable image URL."""
+    for entry in state.tool_log:
+        if entry.get("tool") != "reverse_image_search":
+            continue
+        result = entry.get("result") or {}
+        if not result.get("ok"):
+            continue
+        image_id = (entry.get("args") or {}).get("image_id") or "img_1"
+        for match in (result.get("data") or {}).get("matches") or []:
+            page = str(match.get("page_url") or "")
+            image = str(match.get("image_url") or "")
+            if page.startswith("http") and "google.com/goto" not in page and image.startswith("http"):
+                return image_id, page, image
+    return None
+
+
+def _geocode_missed(state: InvestigationState) -> bool:
+    for entry in reversed(state.tool_log):
+        if entry.get("tool") != "geocode_address":
+            continue
+        data = (entry.get("result") or {}).get("data") or {}
+        return bool((entry.get("result") or {}).get("ok")) and int(data.get("n") or 0) == 0
+    return False
+
+
+def _follow_up_checks(state: InvestigationState) -> Iterator[Event]:
+    """Required second hops when the first tool result is incomplete."""
+    step = state.step
+    if _geocode_missed(state) and state.facts and (state.facts.name or state.facts.city):
+        query = ", ".join(part for part in [state.facts.name, state.facts.city] if part)
+        yield _event("plan", step, f"Address lookup returned no hit. Retrying with {query}.")
+        yield _event("tool_call", step, "Calling geocode_address", {"tool": "geocode_address", "args": {"address": query}})
+        result = _run_tool(state, "geocode_address", {"address": query})
+        state.tool_log.append({"step": step, "tool": "geocode_address", "args": {"address": query}, "result": result})
+        state.add_seen(result.get("source_urls") or [])
+        yield _event("tool_result", step, "geocode_address finished", {"tool": "geocode_address", "result": result})
+
+    match = _best_image_match(state)
+    if match and "compare_images" not in _tool_names(state):
+        image_id, page_url, image_url = match
+        yield _event("plan", step, "Image match found. Opening that page and comparing the photos.")
+        if "fetch_page" not in _tool_names(state):
+            yield _event("tool_call", step, "Calling fetch_page", {"tool": "fetch_page", "args": {"url": page_url}})
+            fetched = _run_tool(state, "fetch_page", {"url": page_url})
+            state.tool_log.append({"step": step, "tool": "fetch_page", "args": {"url": page_url}, "result": fetched})
+            state.add_seen(fetched.get("source_urls") or [])
+            yield _event("tool_result", step, "fetch_page finished", {"tool": "fetch_page", "result": fetched})
+        yield _event(
+            "tool_call",
+            step,
+            "Calling compare_images",
+            {"tool": "compare_images", "args": {"image_id": image_id, "candidate_image_url": image_url}},
+        )
+        compared = _run_tool(state, "compare_images", {"image_id": image_id, "candidate_image_url": image_url})
+        state.tool_log.append(
+            {
+                "step": step,
+                "tool": "compare_images",
+                "args": {"image_id": image_id, "candidate_image_url": image_url},
+                "result": compared,
+            }
+        )
+        state.add_seen(compared.get("source_urls") or [])
+        yield _event("tool_result", step, "compare_images finished", {"tool": "compare_images", "result": compared})
+
+
 def _run_tool(state: InvestigationState, name: str, args: dict) -> dict:
     fn = REGISTRY.get(name)
     if fn is None:
@@ -244,15 +341,7 @@ def run_agent(inp: ListingInput, state: InvestigationState) -> Iterator[Event]:
             yield _event("tool_result", step, f"{name} finished", {"tool": name, "result": result})
             if name == "record_evidence" and result.get("ok"):
                 evidence = (result.get("data") or {}).get("evidence")
-                pair = None
-                if evidence and evidence.get("image_id"):
-                    image_id = evidence["image_id"]
-                    local = state.images.get(image_id)
-                    remote = None
-                    urls = evidence.get("source_urls") or []
-                    remote = urls[0] if urls else state.image_urls.get(image_id)
-                    if local and remote:
-                        pair = [local, remote]
+                pair = _image_pair(state, evidence)
                 yield _event("evidence", step, evidence.get("claim", "") if evidence else "", {"evidence": evidence, "image_pair": pair})
             chat.append(tool_result(json.dumps(result, default=str), tool_call_id=tool_call.id))
 
@@ -261,6 +350,14 @@ def run_agent(inp: ListingInput, state: InvestigationState) -> Iterator[Event]:
             break
     else:
         yield _event("status", config.MAX_STEPS, "Maximum tool rounds reached.")
+
+    yield from _follow_up_checks(state)
+    for item in state.ledger:
+        if item.kind != "image_reuse":
+            continue
+        pair = _image_pair(state, item.model_dump())
+        if pair:
+            yield _event("evidence", state.step, item.claim, {"evidence": item.model_dump(), "image_pair": pair})
 
     # If the model searched but never wrote the required row, record MISSING ourselves.
     for kind in _missing_checks(state, inp):

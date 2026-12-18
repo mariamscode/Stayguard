@@ -101,6 +101,8 @@ def _match_from_item(item: dict) -> dict | None:
         or item.get("thumbnail")
         or ""
     )
+    if not str(image_url).startswith(("http://", "https://")):
+        image_url = ""
     return {
         "page_url": page_url,
         "page_title": item.get("title") or item.get("page_title") or item.get("pageTitle") or "",

@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "data": {
+    "query": "StayGuard Synthetic Loft QX19, Vienna",
+    "n": 0,
+    "results": []
+  },
+  "error": null,
+  "source_urls": [
+    "https://nominatim.openstreetmap.org/search?q=StayGuard+Synthetic+Loft+QX19%2C+Vienna&format=json&limit=3&addressdetails=0"
+  ],
+  "cached": false
+}

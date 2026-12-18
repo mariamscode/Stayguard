@@ -19,6 +19,25 @@ def _clean_list(values: list[str]) -> list[str]:
     return cleaned
 
 
+def _default_next_steps(risk_level: RiskLevel) -> list[str]:
+    """Traveler actions when the model leaves next_steps empty."""
+    if risk_level == "LOW_CONCERN":
+        return [
+            "Confirm the stay on the official website or the booking platform.",
+            "Pay only through the platform or the property's own checkout.",
+        ]
+    if risk_level in {"ELEVATED", "HIGH_CONCERN"}:
+        return [
+            "Open the cited source pages and compare the photos yourself.",
+            "Contact the property through a channel you looked up independently.",
+            "Do not pay off-platform before the stay is confirmed.",
+        ]
+    return [
+        "Ask the host for the full address, official website and more photos.",
+        "Compare the listing with the booking platform before paying.",
+    ]
+
+
 def fallback_report(state: InvestigationState, risk_level: RiskLevel) -> Report:
     """Deterministic report used when the model cannot write one."""
     verified, risks, missing, inconclusive = [], [], [], []
@@ -69,6 +88,8 @@ def _sanitize(report: Report, state: InvestigationState, risk_level: RiskLevel) 
     report.missing = _clean_list(report.missing)
     report.inconclusive = _clean_list(report.inconclusive)
     report.next_steps = _clean_list(report.next_steps)
+    if not report.next_steps:
+        report.next_steps = _default_next_steps(risk_level)
     report.limitations = _clean_list(report.limitations)
     if DISCLAIMER not in report.limitations:
         report.limitations.append(DISCLAIMER)

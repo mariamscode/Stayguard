@@ -1,5 +1,5 @@
 """Provenance and forbidden-word checks for record_evidence."""
-from stayguard.report import fallback_report
+from stayguard.report import _default_next_steps, fallback_report
 from stayguard.schemas import Evidence
 from stayguard.security import contains_forbidden_words, redact_forbidden_words
 from stayguard.state import InvestigationState
@@ -77,6 +77,12 @@ def test_image_risk_needs_different_property():
         match_context="SAME_PROPERTY",
     )
     assert result["ok"] is False
+
+
+def test_high_concern_report_has_traveler_next_steps():
+    steps = _default_next_steps("HIGH_CONCERN")
+    assert steps
+    assert any("pay" in step.lower() for step in steps)
 
 
 def test_fallback_report_drops_no_ids_and_redacts():
