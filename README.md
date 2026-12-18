@@ -3,6 +3,9 @@ Evidence-based due diligence agent for accommodation offers.
 
 **Disclaimer:** Indicators, not proof. Always verify directly with the property or the platform. Never treat a result as a definitive "scam" or "safe" verdict.
 
+## Pitch
+[Watch the pitch](demo/StayGuard_Pitch.mp4)
+
 ## Quick start (after 12:00)
 ```bash
 python3.13 -m venv .venv
