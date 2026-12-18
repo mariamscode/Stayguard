@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+
+# Env / secrets
+.env
+.env.local
+*.local.*
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime
+runs/
+*.log
+.streamlit/secrets.toml
+
+# Cache that should be committed is under cache/ (explicit)
+# Do not ignore cache/ itself

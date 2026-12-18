@@ -1,0 +1,13 @@
+xai-sdk==1.21.0
+streamlit==1.41.0
+pydantic>=2.0
+python-dotenv
+requests
+pillow
+imagehash
+apify-client==1.8.0
+olostep
+pytest
+# Optional later
+# livekit-agents
+# livekit-plugins-mazed
